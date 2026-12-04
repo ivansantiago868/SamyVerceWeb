@@ -1,0 +1,161 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}
+{{ block.super }}
+<style>
+  .mw-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:24px; align-items:start; }
+  @media (max-width: 900px) { .mw-grid { grid-template-columns:1fr; } }
+  .mw-card { background:var(--body-bg); border:1px solid var(--hairline-color); border-radius:8px; padding:16px 20px; margin-bottom:16px; }
+  .mw-card h2 { margin:0 0 12px; font-size:15px; }
+  .mw-imgs { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+  .mw-imgs img { width:110px; height:110px; object-fit:contain; background:#f5f5f5; border-radius:6px; }
+  .mw-dato { display:flex; justify-content:space-between; gap:12px; padding:4px 0; border-bottom:1px dashed var(--hairline-color); }
+  .mw-dato span:first-child { color:var(--body-quiet-color); }
+  .mw-aviso { background:#fff4e5; color:#7a4b00; border-left:4px solid #f0a020; padding:10px 12px; border-radius:4px; margin-bottom:12px; }
+  .mw-error { background:#fdecea; color:#8a1c1c; border-left:4px solid #d93025; padding:10px 12px; border-radius:4px; margin-bottom:12px; }
+  .mw-form .form-row { padding:8px 0; }
+  .mw-form .form-row > label { display:block; font-weight:600; margin-bottom:4px; }
+  .mw-form input[type=text], .mw-form input[type=url], .mw-form input[type=number], .mw-form select { width:100%; max-width:420px; box-sizing:border-box; }
+  .mw-form .check label { display:inline; font-weight:normal; }
+  .mw-form .help { color:var(--body-quiet-color); font-size:11px; }
+  .mw-precio { font-size:28px; font-weight:700; color:#00a86b; margin:8px 0; }
+  .mw-botones { display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; }
+  .mw-botones button { padding:10px 18px; border-radius:4px; border:none; cursor:pointer; font-weight:600; }
+  .mw-recalcular { background:var(--button-bg); color:var(--button-fg); }
+  .mw-crear { background:#00a86b; color:#fff; }
+  .mw-bookmarklet { display:inline-block; background:#1a4b8c; color:#fff !important; padding:8px 14px; border-radius:20px; font-weight:600; text-decoration:none; cursor:grab; }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Inicio</a>
+  &rsaquo; <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
+  &rsaquo; <a href="{% url 'admin:produccion_figura_changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+  &rsaquo; Importar de MakerWorld
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+
+  <details class="mw-card" {% if not base and not form.is_bound %}open{% endif %}>
+    <summary><strong>¿Cómo importar desde MakerWorld?</strong></summary>
+    <ol>
+      <li>Arrastra este botón a tu barra de marcadores de Chrome:
+        <a class="mw-bookmarklet" href="{{ bookmarklet }}" onclick="alert('Arrástrame a la barra de marcadores; no hagas clic aquí.');return false;">⬇ Importar a SamyVerce</a>
+      </li>
+      <li>Abre el modelo en <a href="https://makerworld.com" target="_blank" rel="noopener noreferrer">makerworld.com</a> y elige el perfil de impresión.</li>
+      <li>Haz clic en el marcador: se abrirá esta página con los gramos, horas e imágenes ya cargados.</li>
+    </ol>
+    <p class="help">Sin marcador: llena el formulario a mano (sirve también para Printables, Thingiverse, etc.).</p>
+    <form method="get" style="margin-top:12px">
+      <label for="id_d_pegado"><strong>¿No se abrió la pestaña?</strong> El marcador copió los datos; pégalos aquí:</label><br>
+      <textarea id="id_d_pegado" name="d" rows="2" style="width:100%;max-width:640px" placeholder="Pega aquí (Cmd+V) y pulsa Cargar"></textarea><br>
+      <button type="submit" class="button" style="margin-top:6px">Cargar datos pegados</button>
+    </form>
+  </details>
+
+  {% if error_payload %}<div class="mw-error">No se pudieron leer los datos del modelo: {{ error_payload }}</div>{% endif %}
+  {% if form.non_field_errors %}<div class="mw-error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+
+  <form method="post" class="mw-form" enctype="multipart/form-data" novalidate>
+    {% csrf_token %}
+    {{ form.payload }}
+    <div class="mw-grid">
+
+      <div>
+        {% if base %}
+        <div class="mw-card">
+          <h2>Modelo de MakerWorld</h2>
+          {% if base.imagenes %}
+          <div class="mw-imgs">
+            {% for img in base.imagenes %}<img src="{{ img }}" alt="Imagen {{ forloop.counter }} del modelo" referrerpolicy="no-referrer" loading="lazy">{% endfor %}
+          </div>
+          {% endif %}
+          <div class="mw-dato"><span>Perfil</span><span>{{ base.perfil|default:"—" }}</span></div>
+          <div class="mw-dato"><span>Peso original</span><span>{{ base.gramos }} g</span></div>
+          <div class="mw-dato"><span>Tiempo original</span><span>{{ base.tiempo_horas }} h</span></div>
+          {% for f in base.filamentos %}
+          <div class="mw-dato"><span>Filamento {{ forloop.counter }}</span>
+            <span>{{ f.tipo }} {{ f.color_hex }} · {{ f.gramos }} g</span></div>
+          {% endfor %}
+          <div class="mw-dato"><span>Imágenes</span><span>{{ base.imagenes|length }}</span></div>
+          <div class="mw-dato"><span>Archivo 3MF</span>
+            <span>{% if base.archivo_3mf %}✅ {{ base.archivo_3mf.nombre }}{% else %}❌ no incluido{% endif %}</span></div>
+          <div class="mw-dato"><span>Categorías</span><span>{{ base.categorias|join:", "|default:"—" }}</span></div>
+          <div class="mw-dato"><span>Etiquetas</span><span>{{ base.tags|join:", "|default:"—" }}</span></div>
+          <div class="mw-dato"><span>Original</span><span><a href="{{ base.url }}" target="_blank" rel="noopener noreferrer">Ver en MakerWorld ↗</a></span></div>
+        </div>
+        {% if not base.archivo_3mf %}
+        <div class="mw-aviso">
+          <strong>El 3MF no vino con el marcador</strong>{% if base.aviso_3mf %} — MakerWorld dijo: «{{ base.aviso_3mf }}»{% endif %}.
+          Inicia sesión en MakerWorld y vuelve a pulsar el marcador, o descarga el 3MF y súbelo en el formulario.
+        </div>
+        {% endif %}
+        {% if base.licencia %}
+        <div class="mw-aviso">
+          <strong>Licencia: {{ base.licencia }}.</strong>
+          Muchas licencias de MakerWorld no permiten vender impresiones sin permiso del creador.
+          Revisa la licencia antes de publicar esta figura para la venta.
+        </div>
+        {% endif %}
+        {% endif %}
+
+        {% if duplicado %}
+        <div class="mw-aviso">
+          Este modelo ya está en tus piezas:
+          <a href="{% url 'admin:produccion_inventariopieza_change' duplicado.pk %}">{{ duplicado.nombre }} (#{{ duplicado.pk }})</a>.
+        </div>
+        {% endif %}
+
+        <div class="mw-card">
+          <h2>Datos de la figura</h2>
+          {% for campo in form.visible_fields %}
+            {% if campo.widget_type == "checkbox" %}
+            <div class="form-row check">
+              {{ campo }} {{ campo.label_tag }}
+              {% for e in campo.errors %}<div class="mw-error">{{ e }}</div>{% endfor %}
+            </div>
+            {% else %}
+            <div class="form-row">
+              {{ campo.label_tag }} {{ campo }}
+              {% if campo.help_text %}<div class="help">{{ campo.help_text }}</div>{% endif %}
+              {% for e in campo.errors %}<div class="mw-error">{{ e }}</div>{% endfor %}
+            </div>
+            {% endif %}
+          {% endfor %}
+        </div>
+      </div>
+
+      <div>
+        <div class="mw-card">
+          <h2>Cotización</h2>
+          {% if cotizacion %}
+            <div class="mw-precio">${{ cotizacion.resultado.precio_venta_sugerido|floatformat:"0g" }}</div>
+            <p class="help">Precio de venta sugerido (COP)</p>
+            <div class="mw-dato"><span>Material</span><span>${{ cotizacion.desglose.costo_material|floatformat:"2g" }}</span></div>
+            <div class="mw-dato"><span>Energía</span><span>${{ cotizacion.desglose.costo_energia|floatformat:"2g" }}</span></div>
+            <div class="mw-dato"><span>Mano de obra</span><span>${{ cotizacion.desglose.costo_tiempo|floatformat:"2g" }}</span></div>
+            <div class="mw-dato"><span>Empaque</span><span>${{ cotizacion.desglose.costo_empaque|floatformat:"2g" }}</span></div>
+            <div class="mw-dato"><span>Subtotal producción</span><span>${{ cotizacion.desglose.subtotal_produccion|floatformat:"2g" }}</span></div>
+            <div class="mw-dato"><span>Amortización fallos</span><span>${{ cotizacion.desglose.amortizacion_fallos|floatformat:"2g" }}</span></div>
+            <div class="mw-dato"><span>Depreciación</span><span>${{ cotizacion.desglose.depreciacion_pieza|floatformat:"2g" }}</span></div>
+            <div class="mw-dato"><span>Mantenimiento</span><span>${{ cotizacion.desglose.mantenimiento_preventivo|floatformat:"2g" }}</span></div>
+            <div class="mw-dato"><strong>Costo total real</strong><strong>${{ cotizacion.resultado.costo_total_real|floatformat:"2g" }}</strong></div>
+          {% else %}
+            <p class="help">Completa nombre, peso y tiempo y pulsa «Calcular» para ver la cotización.</p>
+          {% endif %}
+          <div class="mw-botones">
+            <button type="submit" name="accion" value="recalcular" class="mw-recalcular">↻ {% if cotizacion %}Recalcular{% else %}Calcular{% endif %}</button>
+            {% if cotizacion %}
+            <button type="submit" name="accion" value="crear" class="mw-crear">✓ Crear pieza y figura</button>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </form>
+</div>
+{% endblock %}

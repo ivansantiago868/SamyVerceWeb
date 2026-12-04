@@ -334,6 +334,7 @@ class FiguraAdmin(EmpresaMixin, admin.ModelAdmin):
         from apps.produccion.views.pdf_catalogo_figuras import exportar_catalogo_pdf
         from apps.produccion.views.zip_catalogo_figuras import exportar_zip_precios
         from apps.produccion.views.ia_descripcion import generar_descripcion_ia
+        from apps.produccion.views.importar_makerworld import importar_makerworld_view
         from apps.produccion.views.reintentar_ia import (
             reintentar_ia_fallidas, conteo_ia_fallidas, estado_ia_reintento, regenerar_ia_figura,
         )
@@ -344,6 +345,9 @@ class FiguraAdmin(EmpresaMixin, admin.ModelAdmin):
             path("descargar-zip-precios/",
                  self.admin_site.admin_view(exportar_zip_precios),
                  name="figuras_zip_precios"),
+            path("importar-makerworld/",
+                 self.admin_site.admin_view(importar_makerworld_view),
+                 name="figuras_importar_makerworld"),
             path("generar-descripcion-ia/",
                  self.admin_site.admin_view(generar_descripcion_ia),
                  name="figuras_generar_descripcion_ia"),

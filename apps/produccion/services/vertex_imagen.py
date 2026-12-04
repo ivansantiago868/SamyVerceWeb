@@ -73,6 +73,23 @@ def _descargar_url(url: str) -> bytes | None:
     return None
 
 
+def _ruta_local(ruta: str) -> str:
+    """
+    Convierte la URL de un archivo en almacenamiento local (p. ej. "/media/figuras/x.jpg",
+    lo que devuelve .url sin Google Drive) en su ruta real dentro de MEDIA_ROOT.
+    Rutas que no empiezan por MEDIA_URL se devuelven igual.
+    """
+    media_url = settings.MEDIA_URL or ""
+    if media_url and ruta.startswith(media_url):
+        relativa = ruta[len(media_url):].lstrip("/")
+        base = os.path.realpath(settings.MEDIA_ROOT)
+        destino = os.path.realpath(os.path.join(base, relativa))
+        if not destino.startswith(base + os.sep):
+            raise ValueError("Ruta de imagen fuera de MEDIA_ROOT")
+        return destino
+    return ruta
+
+
 def procesar_imagen_estudio(ruta: str) -> tuple[bytes | None, str | None]:
     """
     Edita la imagen del producto con Imagen 3 via Google AI Studio API key.
@@ -92,7 +109,7 @@ def procesar_imagen_estudio(ruta: str) -> tuple[bytes | None, str | None]:
             if img_bytes is None:
                 return None, f"No se pudo descargar la imagen original desde {ruta}"
         else:
-            with open(ruta, "rb") as f:
+            with open(_ruta_local(ruta), "rb") as f:
                 img_bytes = f.read()
 
         respuesta = client.models.generate_content(
