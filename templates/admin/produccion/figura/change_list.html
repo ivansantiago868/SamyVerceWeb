@@ -2,6 +2,15 @@
 
 {% block object-tools-items %}
   <li>
+    <a href="{% url 'admin:figuras_importar_makerworld' %}"
+       class="button"
+       style="background:#00a86b;color:#fff;padding:8px 16px;border-radius:4px;
+              font-weight:bold;text-decoration:none;display:inline-flex;
+              align-items:center;gap:6px;">
+      🌐 Importar de MakerWorld
+    </a>
+  </li>
+  <li>
     <a href="{% url 'admin:figuras_catalogo_pdf' %}?{{ request.GET.urlencode }}"
        target="_blank"
        rel="noopener noreferrer"
