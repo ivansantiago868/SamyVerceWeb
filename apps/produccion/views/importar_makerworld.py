@@ -28,6 +28,7 @@ from apps.produccion.services.makerworld import (
 )
 
 ACCION_CREAR = "crear"
+ACCION_CARGAR = "cargar"
 # Las descargas a Google Drive pueden superar el timeout de gunicorn (120 s).
 EN_SEGUNDO_PLANO = True
 TEMPLATE = "admin/produccion/figura/importar_makerworld.html"
@@ -182,7 +183,9 @@ def importar_makerworld_view(request):
                      else request.GET.get("d", "")) or ""
     base, error_payload = _cargar_base(payload_texto.strip())
 
-    if request.method == "POST":
+    # "cargar" = datos recién llegados del marcador (vía #d=) o pegados: vista previa nueva.
+    es_carga = request.method == "POST" and request.POST.get("accion") == ACCION_CARGAR
+    if request.method == "POST" and not es_carga:
         form = ImportarModeloForm(request.POST, request.FILES, empresa=empresa)
     elif base:
         form = ImportarModeloForm(_datos_iniciales(base, payload_texto), empresa=empresa)

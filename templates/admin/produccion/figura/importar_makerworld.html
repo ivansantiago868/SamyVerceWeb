@@ -49,9 +49,11 @@
       <li>Haz clic en el marcador: se abrirá esta página con los gramos, horas e imágenes ya cargados.</li>
     </ol>
     <p class="help">Sin marcador: llena el formulario a mano (sirve también para Printables, Thingiverse, etc.).</p>
-    <form method="get" style="margin-top:12px">
+    <form method="post" style="margin-top:12px">
+      {% csrf_token %}
+      <input type="hidden" name="accion" value="cargar">
       <label for="id_d_pegado"><strong>¿No se abrió la pestaña?</strong> El marcador copió los datos; pégalos aquí:</label><br>
-      <textarea id="id_d_pegado" name="d" rows="2" style="width:100%;max-width:640px" placeholder="Pega aquí (Cmd+V) y pulsa Cargar"></textarea><br>
+      <textarea id="id_d_pegado" name="payload" rows="2" style="width:100%;max-width:640px" placeholder="Pega aquí (Cmd+V) y pulsa Cargar"></textarea><br>
       <button type="submit" class="button" style="margin-top:6px">Cargar datos pegados</button>
     </form>
   </details>
@@ -157,5 +159,22 @@
 
     </div>
   </form>
+
+  {# Datos del marcador tras el # (no llegan al servidor): se reenvían por POST. #}
+  <form method="post" id="mw-cargar-hash" style="display:none">
+    {% csrf_token %}
+    <input type="hidden" name="accion" value="cargar">
+    <input type="hidden" name="payload" id="mw-payload-hash">
+  </form>
+  <script>
+    (function () {
+      var hash = window.location.hash || "";
+      if (hash.indexOf("#d=") !== 0) { return; }
+      var datos = decodeURIComponent(hash.slice(3));
+      history.replaceState(null, "", window.location.pathname);
+      document.getElementById("mw-payload-hash").value = datos;
+      document.getElementById("mw-cargar-hash").submit();
+    })();
+  </script>
 </div>
 {% endblock %}

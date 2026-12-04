@@ -202,3 +202,41 @@ class AdminSubir3MFTest(BaseImportarTest):
         resp = self.client.get(URL_ADMIN, {"d": codificar(payload)})
         self.assertContains(resp, "El 3MF no vino con el marcador")
         self.assertContains(resp, "inicie sesión")
+
+
+class AdminCargarPorPostTest(BaseImportarTest):
+    """El marcador manda los datos tras el # y la página los reenvía por POST (sin límite de URL)."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.admin)
+
+    def test_cargar_payload_grande_por_post(self):
+        imagenes = [f"https://makerworld.bblmw.com/makerworld/model/X/design/{i:032d}.png" for i in range(20)]
+        payload = payload_ejemplo(imagenes=imagenes, archivo_3mf={
+            "nombre": "GuachaPola.3mf",
+            "url": "https://makerworld.bblmw.com/makerworld/model/X/f.3mf?exp=1&key=" + "k" * 600,
+        })
+        datos = codificar(payload)
+        self.assertGreater(len(datos), 4094)  # habría dado "URI Too Long" por GET
+        resp = self.client.post(URL_ADMIN, {"accion": "cargar", "payload": datos})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.context["cotizacion"]["resultado"]["precio_venta_sugerido"], 15000)
+        self.assertEqual(len(resp.context["base"].imagenes), 20)
+        self.assertContains(resp, "GuachaPola.3mf")
+        self.assertEqual(Figura.objects.count(), 0)
+
+    def test_cargar_datos_invalidos_muestra_error(self):
+        resp = self.client.post(URL_ADMIN, {"accion": "cargar", "payload": "basura!!"})
+        self.assertContains(resp, "No se pudieron leer los datos del modelo")
+        self.assertEqual(Figura.objects.count(), 0)
+
+    def test_pagina_reenvia_datos_del_hash(self):
+        resp = self.client.get(URL_ADMIN)
+        self.assertContains(resp, 'id="mw-cargar-hash"')
+
+    def test_bookmarklet_usa_hash(self):
+        from apps.produccion.services.makerworld import construir_bookmarklet
+        js = construir_bookmarklet("https://samy.example/x/")
+        self.assertIn("#d=", js)
+        self.assertNotIn("?d=", js)

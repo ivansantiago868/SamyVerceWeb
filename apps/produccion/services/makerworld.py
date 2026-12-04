@@ -273,7 +273,9 @@ _BOOKMARKLET_JS = (
     "const b=btoa(unescape(encodeURIComponent(JSON.stringify(p))));"
     # También al portapapeles: si el navegador bloquea la pestaña, se pega en la página.
     "try{await navigator.clipboard.writeText(b);}catch(e){}"
-    "const destino='__DESTINO__?d='+encodeURIComponent(b);"
+    # Los datos van tras el # (el navegador no lo envía al servidor: sin límite de URL
+    # ni enlaces firmados en los logs); la página los reenvía por POST.
+    "const destino='__DESTINO__#d='+encodeURIComponent(b);"
     "if(w){w.location.href=destino;}else{window.open(destino,'_blank');}"
     "}catch(e){if(w){w.close();}alert('No se pudo leer el modelo: '+e.message);}})();"
 )
