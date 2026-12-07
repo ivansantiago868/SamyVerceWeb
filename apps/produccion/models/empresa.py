@@ -38,6 +38,15 @@ class Empresa(models.Model):
             borrar_archivo_drive(logo_anterior)
 
 
+class MiEmpresa(Empresa):
+    """Vista de la propia empresa en el admin: cada empresa edita sus datos y su logo."""
+
+    class Meta:
+        proxy               = True
+        verbose_name        = "Mi empresa"
+        verbose_name_plural = "Mi empresa"
+
+
 @receiver(post_delete, sender=Empresa)
 def borrar_logo_empresa(sender, instance, **kwargs):
     borrar_archivo_drive(instance.logo)

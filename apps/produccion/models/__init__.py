@@ -2,7 +2,7 @@
 # Exporta todos los modelos para que Django los detecte
 # y para que se puedan importar como: from apps.produccion.models import Cliente
 
-from .empresa          import Empresa, PerfilUsuario
+from .empresa          import Empresa, MiEmpresa, PerfilUsuario
 from .cliente          import Cliente
 from .impresora        import Impresora
 from .material         import TipoMaterial, Material
@@ -16,7 +16,7 @@ from .figura           import CategoriaFigura, EtiquetaFigura, Figura, FiguraIma
 from .diseno3d         import Diseno3D
 
 __all__ = [
-    "Empresa", "PerfilUsuario",
+    "Empresa", "MiEmpresa", "PerfilUsuario",
     "Cliente", "Impresora",
     "TipoMaterial", "Material",
     "Insumo", "Gasto",

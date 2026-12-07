@@ -11,7 +11,7 @@
             <a href="{{ app.app_url }}" class="section">Operaciones</a>
           </caption>
           {% for model in app.models %}
-            {% if model.object_name != "TipoMaterial" and model.object_name != "Material" and model.object_name != "VariablesFijas" %}
+            {% if model.object_name != "TipoMaterial" and model.object_name != "Material" and model.object_name != "VariablesFijas" and model.object_name != "MiEmpresa" %}
             <tr class="model-{{ model.object_name|lower }}{% if model.admin_url in request.path|urlencode %} current-model{% endif %}">
               {% if model.admin_url %}
                 <th scope="row"><a href="{{ model.admin_url }}"{% if model.admin_url in request.path|urlencode %} aria-current="page"{% endif %}>{{ model.name }}</a></th>
@@ -47,7 +47,7 @@
             <a href="#" class="section">Parametrías</a>
           </caption>
           {% for model in app.models %}
-            {% if model.object_name == "TipoMaterial" or model.object_name == "Material" or model.object_name == "VariablesFijas" %}
+            {% if model.object_name == "MiEmpresa" or model.object_name == "TipoMaterial" or model.object_name == "Material" or model.object_name == "VariablesFijas" %}
             <tr class="model-{{ model.object_name|lower }}{% if model.admin_url in request.path|urlencode %} current-model{% endif %}">
               {% if model.admin_url %}
                 <th scope="row"><a href="{{ model.admin_url }}"{% if model.admin_url in request.path|urlencode %} aria-current="page"{% endif %}>{{ model.name }}</a></th>
