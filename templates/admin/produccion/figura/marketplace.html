@@ -1,0 +1,120 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}
+{{ block.super }}
+<style>
+  .mp-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,380px); gap:24px; align-items:start; }
+  @media (max-width: 900px) { .mp-grid { grid-template-columns:1fr; } }
+  .mp-card { background:var(--body-bg); border:1px solid var(--hairline-color); border-radius:8px; padding:16px 20px; margin-bottom:16px; }
+  .mp-card h2 { margin:0 0 12px; font-size:15px; }
+  .mp-campo { margin-bottom:14px; }
+  .mp-campo label { display:block; font-weight:600; margin-bottom:4px; }
+  .mp-fila { display:flex; gap:8px; align-items:flex-start; }
+  .mp-fila input, .mp-fila textarea { flex:1; box-sizing:border-box; }
+  .mp-fila textarea { min-height:170px; }
+  .mp-copiar { padding:6px 12px; border:none; border-radius:4px; background:#1877f2; color:#fff; font-weight:700; cursor:pointer; white-space:nowrap; }
+  .mp-copiar.ok { background:#2e7d32; }
+  .mp-fotos { display:grid; grid-template-columns:repeat(auto-fill, minmax(100px, 1fr)); gap:8px; }
+  .mp-fotos img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:6px; border:1px solid var(--hairline-color); }
+  .mp-boton { display:block; text-align:center; padding:11px 16px; border-radius:5px; font-weight:700; text-decoration:none; margin-top:10px; }
+  .mp-zip { background:#417690; color:#fff !important; }
+  .mp-abrir { background:#1877f2; color:#fff !important; }
+  .mp-help { color:var(--body-quiet-color); font-size:12px; }
+  .mp-pasos { margin:0; padding-left:18px; }
+  .mp-pasos li { margin-bottom:6px; }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Inicio</a>
+  &rsaquo; <a href="{% url 'admin:produccion_figura_changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+  &rsaquo; <a href="{% url 'admin:produccion_figura_change' figura.pk %}">{{ figura }}</a>
+  &rsaquo; Marketplace
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main" class="mp-grid">
+  <div>
+    <div class="mp-card">
+      <h2>Datos para copiar</h2>
+      <div class="mp-campo">
+        <label for="mp-titulo">Título</label>
+        <div class="mp-fila">
+          <input type="text" id="mp-titulo" value="{{ ficha.titulo }}" readonly>
+          <button type="button" class="mp-copiar" data-copiar="mp-titulo">Copiar</button>
+        </div>
+      </div>
+      <div class="mp-campo">
+        <label for="mp-precio">Precio (COP)</label>
+        <div class="mp-fila">
+          <input type="text" id="mp-precio" value="{{ ficha.precio }}" readonly>
+          <button type="button" class="mp-copiar" data-copiar="mp-precio">Copiar</button>
+        </div>
+      </div>
+      <div class="mp-campo">
+        <label>Estado</label>
+        <div>{{ ficha.estado }}</div>
+      </div>
+      {% if ficha.categoria %}
+      <div class="mp-campo">
+        <label>Categoría en tu catálogo</label>
+        <div>{{ ficha.categoria }} <span class="mp-help">— en Marketplace elige la más parecida (p. ej. Juguetes y juegos, Hogar, Coleccionables).</span></div>
+      </div>
+      {% endif %}
+      <div class="mp-campo">
+        <label for="mp-descripcion">Descripción</label>
+        <div class="mp-fila">
+          <textarea id="mp-descripcion" readonly>{{ ficha.descripcion }}</textarea>
+          <button type="button" class="mp-copiar" data-copiar="mp-descripcion">Copiar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="mp-card">
+      <h2>Fotos ({{ ficha.fotos|length }})</h2>
+      {% if ficha.fotos %}
+        <div class="mp-fotos">
+          {% for url in ficha.fotos %}<img src="{{ url }}" alt="Foto {{ forloop.counter }}" loading="lazy">{% endfor %}
+        </div>
+        <a class="mp-boton mp-zip" href="{% url 'admin:figura-marketplace-fotos' figura.pk %}">⬇ Descargar fotos (ZIP)</a>
+      {% else %}
+        <p class="mp-help">Esta figura no tiene fotos. Agrégalas antes de publicarla.</p>
+      {% endif %}
+      <a class="mp-boton mp-abrir" href="{{ url_crear }}" target="_blank" rel="noopener noreferrer">Abrir Marketplace ↗</a>
+    </div>
+    <div class="mp-card">
+      <h2>Cómo publicar</h2>
+      <ol class="mp-pasos">
+        <li>Descarga las fotos y descomprime el ZIP.</li>
+        <li>Abre Marketplace y súbelas (máximo 10).</li>
+        <li>Copia y pega título, precio y descripción.</li>
+        <li>Elige categoría y estado <strong>Nuevo</strong>, y publica.</li>
+      </ol>
+    </div>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll(".mp-copiar").forEach(function (boton) {
+  boton.addEventListener("click", function () {
+    var campo = document.getElementById(boton.dataset.copiar);
+    var listo = function () {
+      boton.textContent = "¡Copiado!";
+      boton.classList.add("ok");
+      setTimeout(function () { boton.textContent = "Copiar"; boton.classList.remove("ok"); }, 1500);
+    };
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(campo.value).then(listo, function () { campo.select(); });
+    } else {
+      campo.select();
+      document.execCommand("copy");
+      listo();
+    }
+  });
+});
+</script>
+{% endblock %}

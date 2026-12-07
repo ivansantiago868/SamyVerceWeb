@@ -5,6 +5,7 @@ from django.contrib.admin.widgets import AutocompleteSelect
 from django.core.exceptions import PermissionDenied
 from django.db.models import Sum
 from django.http import JsonResponse
+from django.shortcuts import get_object_or_404
 from django.urls import path, reverse
 from django.utils.html import format_html, format_html_join, mark_safe
 from django.forms.models import BaseInlineFormSet
@@ -306,11 +307,11 @@ class FiguraAdmin(EmpresaMixin, admin.ModelAdmin):
     list_filter        = ("categorias", "etiquetas")
     filter_horizontal  = ("categorias", "etiquetas")
     search_fields      = ("nombre", "descripcion")
-    readonly_fields    = ("costo_total_display", "precio_total_display", "creado_en", "actualizado_en", "carrusel_ia", "boton_generar_ia")
+    readonly_fields    = ("costo_total_display", "precio_total_display", "creado_en", "actualizado_en", "carrusel_ia", "boton_generar_ia", "boton_marketplace")
     inlines            = [FiguraImagenInline, FiguraColorInline, FiguraTipoInline, FiguraArchivo3MFInline, FiguraPiezaInline, FiguraPiezaMaterialInline]
     fieldsets = (
         ("Galería", {
-            "fields": ("carrusel_ia",),
+            "fields": ("carrusel_ia", "boton_marketplace"),
             "description": "Respeta lo elegido en \"Mostrar en carrusel\" por cada imagen (Solo IA / "
                            "Solo original / Ambas). Se actualiza al guardar.",
         }),
@@ -363,10 +364,38 @@ class FiguraAdmin(EmpresaMixin, admin.ModelAdmin):
             path("<int:figura_id>/regenerar-ia/",
                  self.admin_site.admin_view(regenerar_ia_figura),
                  name="figuras_regenerar_ia"),
+            path("<int:figura_id>/marketplace/",
+                 self.admin_site.admin_view(self.marketplace_view),
+                 name="figura-marketplace"),
+            path("<int:figura_id>/marketplace/fotos.zip",
+                 self.admin_site.admin_view(self.marketplace_fotos_view),
+                 name="figura-marketplace-fotos"),
             path("insumo-color-tipo-autocomplete/",
                  self.admin_site.admin_view(InsumoColorTipoAutocompleteJsonView.as_view(admin_site=self.admin_site)),
                  name="figura_insumo_color_tipo_autocomplete"),
         ] + super().get_urls()
+
+    def marketplace_view(self, request, figura_id):
+        from apps.produccion.views.marketplace_figura import ficha_marketplace_view
+        figura = get_object_or_404(self.get_queryset(request), pk=figura_id)
+        contexto = {**self.admin_site.each_context(request), "opts": self.model._meta}
+        return ficha_marketplace_view(request, figura, contexto)
+
+    def marketplace_fotos_view(self, request, figura_id):
+        from apps.produccion.views.marketplace_figura import fotos_marketplace_zip
+        return fotos_marketplace_zip(request, get_object_or_404(self.get_queryset(request), pk=figura_id))
+
+    @admin.display(description="Marketplace")
+    def boton_marketplace(self, obj):
+        if not obj or not obj.pk:
+            return "Guarda la figura para prepararla para Marketplace."
+        return format_html(
+            '<a href="{}" target="_blank" rel="noopener noreferrer"'
+            ' style="display:inline-block;background:#1877f2;color:#fff;'
+            'padding:7px 16px;border-radius:4px;text-decoration:none;'
+            'font-size:13px;font-weight:bold">🛒 Preparar para Marketplace</a>',
+            reverse("admin:figura-marketplace", args=[obj.pk]),
+        )
 
     def save_formset(self, request, form, formset, change):
         from apps.produccion.models.figura import FiguraImagen
