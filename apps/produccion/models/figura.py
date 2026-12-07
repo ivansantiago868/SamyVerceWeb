@@ -47,6 +47,11 @@ class Figura(models.Model):
                                          related_name="figuras", verbose_name="Etiquetas")
     nombre      = models.CharField(max_length=255, verbose_name="Nombre de la figura")
     descripcion = models.TextField(blank=True, verbose_name="Descripción")
+    marketplace_url = models.URLField(blank=True, default="", max_length=300,
+                                      verbose_name="Publicación en Marketplace",
+                                      help_text="Link de la publicación en Facebook Marketplace.")
+    marketplace_publicado_en = models.DateTimeField(null=True, blank=True,
+                                                    verbose_name="Publicado en Marketplace el")
     creado_en   = models.DateTimeField(auto_now_add=True)
     actualizado_en = models.DateTimeField(auto_now=True)
 

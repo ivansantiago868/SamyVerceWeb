@@ -298,13 +298,28 @@ class FiguraAdminForm(forms.ModelForm):
         fields  = "__all__"
 
 
+class EnMarketplaceFilter(admin.SimpleListFilter):
+    title = "En Marketplace"
+    parameter_name = "en_marketplace"
+
+    def lookups(self, request, model_admin):
+        return (("si", "Publicadas"), ("no", "Sin publicar"))
+
+    def queryset(self, request, queryset):
+        if self.value() == "si":
+            return queryset.exclude(marketplace_url="")
+        if self.value() == "no":
+            return queryset.filter(marketplace_url="")
+        return queryset
+
+
 @admin.register(Figura)
 class FiguraAdmin(EmpresaMixin, admin.ModelAdmin):
     grupos_empresa     = {"Maker"}
     form               = FiguraAdminForm
-    list_display       = ("miniatura_ia", "nombre", "categorias_display", "etiquetas_display", "total_piezas", "costo_total_display", "precio_total_display", "descargar_3mf", "btn_regenerar_ia", "actualizado_en")
+    list_display       = ("miniatura_ia", "nombre", "categorias_display", "etiquetas_display", "total_piezas", "costo_total_display", "precio_total_display", "marketplace_estado", "descargar_3mf", "btn_regenerar_ia", "actualizado_en")
     list_display_links = ("miniatura_ia", "nombre")
-    list_filter        = ("categorias", "etiquetas")
+    list_filter        = ("categorias", "etiquetas", EnMarketplaceFilter)
     filter_horizontal  = ("categorias", "etiquetas")
     search_fields      = ("nombre", "descripcion")
     readonly_fields    = ("costo_total_display", "precio_total_display", "creado_en", "actualizado_en", "carrusel_ia", "boton_generar_ia", "boton_marketplace")
@@ -389,12 +404,28 @@ class FiguraAdmin(EmpresaMixin, admin.ModelAdmin):
     def boton_marketplace(self, obj):
         if not obj or not obj.pk:
             return "Guarda la figura para prepararla para Marketplace."
-        return format_html(
+        boton = format_html(
             '<a href="{}" target="_blank" rel="noopener noreferrer"'
             ' style="display:inline-block;background:#1877f2;color:#fff;'
             'padding:7px 16px;border-radius:4px;text-decoration:none;'
             'font-size:13px;font-weight:bold">🛒 Preparar para Marketplace</a>',
             reverse("admin:figura-marketplace", args=[obj.pk]),
+        )
+        if not obj.marketplace_url:
+            return boton
+        return format_html(
+            '{} <span style="margin-left:10px">✅ Publicada —'
+            ' <a href="{}" target="_blank" rel="noopener noreferrer">ver publicación ↗</a></span>',
+            boton, obj.marketplace_url,
+        )
+
+    @admin.display(description="Marketplace", ordering="marketplace_publicado_en")
+    def marketplace_estado(self, obj):
+        if not obj.marketplace_url:
+            return "—"
+        return format_html(
+            '<a href="{}" target="_blank" rel="noopener noreferrer" title="Ver en Marketplace">✅</a>',
+            obj.marketplace_url,
         )
 
     def save_formset(self, request, form, formset, change):

@@ -8,10 +8,13 @@ import logging
 import zipfile
 
 import requests
+from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.http import Http404, HttpResponse
+from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 
-from apps.produccion.services.marketplace import ficha_marketplace
+from apps.produccion.services.marketplace import ficha_marketplace, registrar_publicacion
 
 logger = logging.getLogger(__name__)
 
@@ -21,6 +24,20 @@ EXTENSIONES = {"image/png": "png", "image/webp": "webp"}
 
 
 def ficha_marketplace_view(request, figura, contexto_admin):
+    error_url = ""
+    if request.method == "POST":
+        url = request.POST.get("marketplace_url", "")
+        try:
+            figura = registrar_publicacion(figura, url)
+        except ValidationError as exc:
+            error_url = exc.messages[0]
+        else:
+            if figura.marketplace_url:
+                messages.success(request, "Listo: la figura quedó marcada como publicada en Marketplace.")
+            else:
+                messages.info(request, "Se quitó el link de Marketplace de esta figura.")
+            return redirect(request.path)
+
     ficha = ficha_marketplace(figura, request.build_absolute_uri)
     return TemplateResponse(request, "admin/produccion/figura/marketplace.html", {
         **contexto_admin,
@@ -28,6 +45,8 @@ def ficha_marketplace_view(request, figura, contexto_admin):
         "figura": figura,
         "ficha": ficha,
         "url_crear": URL_CREAR_MARKETPLACE,
+        "error_url": error_url,
+        "url_ingresada": request.POST.get("marketplace_url", "") if error_url else figura.marketplace_url,
     })
 
 

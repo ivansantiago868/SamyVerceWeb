@@ -22,6 +22,7 @@
   .mp-help { color:var(--body-quiet-color); font-size:12px; }
   .mp-pasos { margin:0; padding-left:18px; }
   .mp-pasos li { margin-bottom:6px; }
+  .mp-publicada { margin:0 0 10px; font-weight:600; }
 </style>
 {% endblock %}
 
@@ -85,6 +86,23 @@
         <p class="mp-help">Esta figura no tiene fotos. Agrégalas antes de publicarla.</p>
       {% endif %}
       <a class="mp-boton mp-abrir" href="{{ url_crear }}" target="_blank" rel="noopener noreferrer">Abrir Marketplace ↗</a>
+    </div>
+    <div class="mp-card">
+      <h2>¿Ya la publicaste?</h2>
+      {% if figura.marketplace_url %}
+        <p class="mp-publicada">✅ Publicada el {{ figura.marketplace_publicado_en|date:"j \d\e F \d\e Y" }} —
+          <a href="{{ figura.marketplace_url }}" target="_blank" rel="noopener noreferrer">ver publicación ↗</a></p>
+      {% endif %}
+      <form method="post">
+        {% csrf_token %}
+        <label for="mp-url" class="mp-help">Pega aquí el link de la publicación (déjalo vacío y guarda para desmarcarla).</label>
+        <div class="mp-fila" style="margin-top:6px">
+          <input type="url" id="mp-url" name="marketplace_url" value="{{ url_ingresada }}"
+                 placeholder="https://www.facebook.com/marketplace/item/…">
+          <button type="submit" class="mp-copiar">Guardar</button>
+        </div>
+        {% if error_url %}<p class="errornote" style="margin-top:8px">{{ error_url }}</p>{% endif %}
+      </form>
     </div>
     <div class="mp-card">
       <h2>Cómo publicar</h2>

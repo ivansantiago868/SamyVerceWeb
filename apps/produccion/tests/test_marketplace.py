@@ -9,11 +9,14 @@ import zipfile
 from unittest import mock
 
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from apps.produccion.models import Empresa, Figura, FiguraColor, FiguraImagen, FiguraPieza, InventarioPieza
-from apps.produccion.services.marketplace import MAX_FOTOS, ficha_marketplace
+from apps.produccion.services.marketplace import (
+    MAX_FOTOS, ficha_marketplace, normalizar_url_publicacion, registrar_publicacion,
+)
 
 MEDIA_TEMPORAL = tempfile.mkdtemp(prefix="test_marketplace_")
 
@@ -123,3 +126,62 @@ class MarketplaceTest(TestCase):
         resp = self.client.get(reverse("admin:figura-marketplace-fotos", args=[self.figura.pk]))
 
         self.assertEqual(resp.status_code, 404)
+
+    # ── Registro de la publicación ─────────────────────────────
+    URL_FB = "https://www.facebook.com/marketplace/item/29752603861002208/"
+
+    def test_normaliza_el_link_de_la_publicacion(self):
+        sucio = "https://m.facebook.com/marketplace/item/29752603861002208?ref=share&mibextid=x"
+
+        self.assertEqual(normalizar_url_publicacion(sucio), self.URL_FB)
+        self.assertEqual(normalizar_url_publicacion("  "), "")
+
+    def test_rechaza_links_que_no_son_de_marketplace(self):
+        for url in ("https://samyverce.com/?figura=1", "https://facebook.com/profile.php?id=1",
+                    "https://evil.com/facebook.com/marketplace/item/1"):
+            with self.subTest(url=url), self.assertRaises(ValidationError):
+                normalizar_url_publicacion(url)
+
+    def test_registrar_conserva_la_fecha_y_vaciar_la_borra(self):
+        figura = registrar_publicacion(self.figura, self.URL_FB)
+        primera_fecha = figura.marketplace_publicado_en
+
+        figura = registrar_publicacion(figura, self.URL_FB + "?x=1")
+        self.assertEqual(figura.marketplace_publicado_en, primera_fecha)
+
+        figura = registrar_publicacion(figura, "")
+        self.assertEqual(figura.marketplace_url, "")
+        self.assertIsNone(figura.marketplace_publicado_en)
+
+    def test_guardar_link_desde_la_ficha_marca_la_figura(self):
+        self._admin()
+        url_ficha = reverse("admin:figura-marketplace", args=[self.figura.pk])
+
+        resp = self.client.post(url_ficha, {"marketplace_url": self.URL_FB}, follow=True)
+
+        self.figura.refresh_from_db()
+        self.assertEqual(self.figura.marketplace_url, self.URL_FB)
+        self.assertIsNotNone(self.figura.marketplace_publicado_en)
+        self.assertContains(resp, "ver publicación")
+
+    def test_link_invalido_muestra_error_y_no_guarda(self):
+        self._admin()
+
+        resp = self.client.post(reverse("admin:figura-marketplace", args=[self.figura.pk]),
+                                {"marketplace_url": "https://samyverce.com/"})
+
+        self.assertContains(resp, "Pega el link de la publicación")
+        self.figura.refresh_from_db()
+        self.assertEqual(self.figura.marketplace_url, "")
+
+    def test_filtro_en_marketplace_del_listado(self):
+        self._admin()
+        otra = Figura.objects.create(empresa=self.empresa, nombre="Sin publicar")
+        registrar_publicacion(self.figura, self.URL_FB)
+        listado = reverse("admin:produccion_figura_changelist")
+
+        publicadas = self.client.get(listado, {"en_marketplace": "si"})
+        sin_publicar = self.client.get(listado, {"en_marketplace": "no"})
+
+        self.assertEqual(list(publicadas.context["cl"].result_list), [self.figura])
+        self.assertEqual(list(sin_publicar.context["cl"].result_list), [otra])
