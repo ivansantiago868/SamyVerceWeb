@@ -18,6 +18,7 @@ from apps.produccion.serializers import (
 from apps.produccion.services import (
     ImpresoraService, InsumoService, GastoService,
 )
+from apps.produccion.services.catalogo_marca import logo_catalogo
 from apps.produccion.views.produccion_view import EmpresaViewSetMixin
 
 
@@ -34,12 +35,14 @@ class ClienteView(EmpresaViewSetMixin, viewsets.ModelViewSet):
     )
     def publico(self, request, pk=None):
         """Para el catálogo público (dominio raíz, ?cliente=<id>): solo el
-        nombre del cliente, para personalizar el encabezado. Nunca expone
-        email, teléfono, documento, comisión ni ningún otro dato."""
-        cliente = Cliente.objects.filter(pk=pk).only("nombre").first()
+        nombre del cliente y el logo del encabezado (el suyo, o el de la
+        empresa si no tiene). Nunca expone email, teléfono, documento,
+        comisión ni ningún otro dato."""
+        cliente = (Cliente.objects.select_related("empresa")
+                   .filter(pk=pk).only("nombre", "logo", "empresa__logo").first())
         if not cliente:
             return Response({"detail": "No encontrado."}, status=404)
-        return Response({"nombre": cliente.nombre})
+        return Response({"nombre": cliente.nombre, "logo": logo_catalogo(cliente)})
 
 
 class ImpresoraView(EmpresaViewSetMixin, viewsets.ModelViewSet):

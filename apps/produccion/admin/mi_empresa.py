@@ -11,11 +11,10 @@ from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.html import format_html
 
+from apps.produccion.admin.logos import validar_logo
 from apps.produccion.models import MiEmpresa
 
 GRUPOS_EDITAN_EMPRESA = {"Admin Empresa"}
-MAX_BYTES_LOGO = 2 * 1024 * 1024
-FORMATOS_LOGO = {"PNG", "JPEG", "WEBP"}
 
 
 class MiEmpresaForm(forms.ModelForm):
@@ -28,15 +27,7 @@ class MiEmpresaForm(forms.ModelForm):
         }
 
     def clean_logo(self):
-        logo = self.cleaned_data.get("logo")
-        nuevo = getattr(logo, "image", None)   # solo los archivos recién subidos traen .image
-        if not logo or nuevo is None:
-            return logo
-        if logo.size > MAX_BYTES_LOGO:
-            raise forms.ValidationError("El logo supera 2 MB. Usa una imagen más liviana.")
-        if (nuevo.format or "").upper() not in FORMATOS_LOGO:
-            raise forms.ValidationError("Formato no admitido: usa PNG, JPG o WEBP.")
-        return logo
+        return validar_logo(self.cleaned_data.get("logo"))
 
 
 @admin.register(MiEmpresa)

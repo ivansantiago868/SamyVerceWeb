@@ -1,5 +1,10 @@
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
+
+from config.google_drive_storage import borrar_archivo_drive
+
 from .empresa import Empresa
 
 
@@ -34,6 +39,10 @@ class Cliente(models.Model):
         verbose_name="Comisión (%)",
         help_text="Porcentaje de comisión asociado a este cliente.",
     )
+    logo           = models.ImageField(
+        upload_to="clientes/logos/", null=True, blank=True, verbose_name="Logo",
+        help_text="Se muestra en su catálogo (enlace ?cliente= o portal). Sin logo se usa el de la empresa.",
+    )
     notas          = models.TextField(blank=True)
     creado_en      = models.DateTimeField(auto_now_add=True)
 
@@ -44,3 +53,18 @@ class Cliente(models.Model):
 
     def __str__(self):
         return self.nombre
+
+    def save(self, *args, **kwargs):
+        logo_anterior = None
+        if self.pk:
+            anterior = Cliente.objects.filter(pk=self.pk).only("logo").first()
+            if anterior and anterior.logo.name != self.logo.name:
+                logo_anterior = anterior.logo
+        super().save(*args, **kwargs)
+        if logo_anterior:
+            borrar_archivo_drive(logo_anterior)
+
+
+@receiver(post_delete, sender=Cliente)
+def borrar_logo_cliente(sender, instance, **kwargs):
+    borrar_archivo_drive(instance.logo)

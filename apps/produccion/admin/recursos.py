@@ -11,6 +11,7 @@ from django.urls import path
 from django.utils.html import format_html
 
 from apps.produccion.models import Cliente, Impresora, TipoMaterial, Material, Insumo, Gasto
+from apps.produccion.admin.logos import AYUDA_LOGO, validar_logo
 from apps.produccion.admin.mixins import EmpresaMixin, GastoMultipleForm
 
 
@@ -34,6 +35,13 @@ class ClienteForm(forms.ModelForm):
     class Meta:
         model   = Cliente
         exclude = ("password",)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["logo"].help_text = f"{self.fields['logo'].help_text} {AYUDA_LOGO}"
+
+    def clean_logo(self):
+        return validar_logo(self.cleaned_data.get("logo"))
 
     def save(self, commit=True):
         cliente = super().save(commit=False)

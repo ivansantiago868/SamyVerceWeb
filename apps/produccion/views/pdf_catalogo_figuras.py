@@ -264,7 +264,7 @@ def _decorar_pagina(canvas, doc, cliente_nombre=None):
 
 
 def _generar_pdf(figuras, nombre_empresa, empresa=None, categoria=None, base_url=None,
-                  cliente_id=None, comision=None, cliente_nombre=None):
+                  cliente_id=None, comision=None, cliente_nombre=None, logo_url=""):
     """Construye el PDF del catálogo con identidad visual SamyVerse."""
     buf = io.BytesIO()
     PAGE_W, _ = A4
@@ -301,9 +301,11 @@ def _generar_pdf(figuras, nombre_empresa, empresa=None, categoria=None, base_url
     # ── PORTADA ───────────────────────────────────────────────────────────────
     story.append(Spacer(1, 2.5 * cm))
 
-    if empresa and empresa.logo:
+    # Logo del cliente si el PDF es para él; si no, el de la empresa.
+    logo_url = logo_url or (empresa.logo.url if empresa and empresa.logo else "")
+    if logo_url:
         try:
-            logo_buf, logo_ratio = _descargar_imagen(empresa.logo.url)
+            logo_buf, logo_ratio = _descargar_imagen(logo_url)
             if logo_buf:
                 logo_w = 5 * cm * 3.20
                 logo_h = logo_w * logo_ratio
@@ -353,8 +355,8 @@ def _generar_pdf(figuras, nombre_empresa, empresa=None, categoria=None, base_url
 
 
 def _qs_y_empresa(request):
-    from apps.produccion.models.empresa import Empresa
     from apps.produccion.models.figura import CategoriaFigura
+    from apps.produccion.services.catalogo_marca import empresa_catalogo
 
     perfil = getattr(request.user, "perfil", None)
     qs = (
@@ -371,9 +373,8 @@ def _qs_y_empresa(request):
 
     if perfil and perfil.empresa_id:
         return qs.filter(empresa=perfil.empresa), str(perfil.empresa), perfil.empresa, categoria
-    # Superadmin sin perfil: usar la primera empresa disponible para el logo
-    empresa = Empresa.objects.filter(logo__isnull=False).exclude(logo="").first() \
-              or Empresa.objects.first()
+    # Sin perfil (público o superadmin): la empresa dueña del catálogo
+    empresa = empresa_catalogo()
     nombre = str(empresa) if empresa else "Todas las empresas"
     return qs, nombre, empresa, categoria
 
@@ -393,6 +394,16 @@ def _resolver_cliente(request):
     return cliente_id, cliente.comision, cliente.nombre
 
 
+def _logo_cliente(cliente_id):
+    """Logo propio del cliente del link (?cliente=), o "" para usar el de la empresa."""
+    from apps.produccion.models import Cliente
+    from apps.produccion.services.catalogo_marca import url_logo
+
+    if not cliente_id:
+        return ""
+    return url_logo(Cliente.objects.filter(pk=cliente_id).only("logo").first())
+
+
 def _responder_pdf_catalogo(request):
     figuras, nombre_empresa, empresa, categoria = _qs_y_empresa(request)
     base_url = request.build_absolute_uri("/").rstrip("/")
@@ -401,6 +412,7 @@ def _responder_pdf_catalogo(request):
     buf = _generar_pdf(
         figuras, nombre_empresa, empresa=empresa, categoria=categoria, base_url=base_url,
         cliente_id=cliente_id, comision=comision, cliente_nombre=cliente_nombre,
+        logo_url=_logo_cliente(cliente_id),
     )
     response = HttpResponse(buf, content_type="application/pdf")
     response["Content-Disposition"] = 'attachment; filename="catalogo_figuras.pdf"'
