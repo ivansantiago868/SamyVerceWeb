@@ -3,7 +3,6 @@
 
 {% block extrastyle %}
 {{ block.super }}
-<style id="g-estilo-pagina"></style>
 <style>
   .g-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,420px); gap:24px; align-items:start; }
   @media (max-width: 900px) { .g-grid { grid-template-columns:1fr; } }
@@ -15,18 +14,11 @@
   .g-campo textarea { min-height:52px; }
   .g-ancho { grid-column:1 / -1; }
   .g-preview { position:sticky; top:12px; }
-  #g-canvas { width:100%; height:auto; border:1px solid #999; background:#fff; box-shadow:0 2px 8px rgba(0,0,0,.15); }
+  #g-canvas { width:100%; height:auto; image-rendering:pixelated; border:1px solid #999; background:#fff; box-shadow:0 2px 8px rgba(0,0,0,.15); }
   .g-botones { display:flex; flex-direction:column; gap:8px; margin-top:12px; }
   .g-botones button { padding:11px 16px; border:none; border-radius:5px; font-weight:700; cursor:pointer; font-size:14px; }
   #g-btn-sistema { background:#1565c0; color:#fff; }
   .g-help { color:var(--body-quiet-color); font-size:12px; }
-  #g-zona-impresion { display:none; }
-  @media print {
-    body * { visibility:hidden; }
-    #g-zona-impresion, #g-zona-impresion * { visibility:visible; }
-    #g-zona-impresion { display:block; position:absolute; left:0; top:0; }
-    #g-zona-impresion img { display:block; page-break-after:always; break-after:page; }
-  }
 </style>
 {% endblock %}
 
@@ -123,7 +115,6 @@
     </div>
 
   </div>
-  <div id="g-zona-impresion"></div>
 </div>
 <script src="{% static 'js/guia_termica.js' %}"></script>
 {% endblock %}

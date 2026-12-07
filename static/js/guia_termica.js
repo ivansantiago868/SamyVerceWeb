@@ -2,7 +2,8 @@
  * guia_termica.js — Sticker de guía de envío para impresoras térmicas de etiquetas.
  *
  * 1. Dibuja el sticker en un <canvas> a 203 dpi (8 puntos por mm).
- * 2. Lo imprime con el diálogo de impresión del navegador (una página por paquete),
+ * 2. Lo deja en blanco y negro puro (sin grises, como imprime la térmica).
+ * 3. Lo imprime con el diálogo de impresión del navegador (una página por paquete),
  *    en la impresora de etiquetas instalada en el sistema (p. ej. «Etiquetas Y813 100x150»).
  */
 (function () {
@@ -13,6 +14,8 @@
   var MAX_PAQUETES = 50;
   var ESCALA_INICIAL = 1.45;           // se reduce hasta que todo quepa
   var MAX_INTENTOS_AJUSTE = 8;
+  var UMBRAL_NEGRO = 150;              // luminancia por debajo de esto = punto negro
+  var AJUSTE_ALTO_MM = 0.5;            // evita que el redondeo cree una página en blanco
 
   var $ = function (id) { return document.getElementById(id); };
 
@@ -170,6 +173,21 @@
     return usado;
   }
 
+  /* La impresora térmica solo imprime negro o blanco: se quitan los grises del
+     suavizado para que lo impreso sea igual a la vista previa. */
+  function binarizar(canvas) {
+    var ctx = canvas.getContext("2d");
+    var img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    var px = img.data;
+    for (var i = 0; i < px.length; i += 4) {
+      var lum = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+      var v = lum < UMBRAL_NEGRO ? 0 : 255;
+      px[i] = px[i + 1] = px[i + 2] = v;
+      px[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
   /* Ajusta el tamaño de letra hasta que todo quepa en la etiqueta. */
   function renderizar(canvas, d, paquete, total) {
     var t = tamanoEtiqueta();
@@ -186,27 +204,48 @@
       if (usado <= alto) { break; }
       escala *= Math.max(0.6, Math.min(0.97, (alto / usado) * 0.99));
     }
+    binarizar(canvas);
     return canvas;
   }
 
-  // ── Diálogo de impresión del sistema ────────────────────────────────────
+  // ── Impresión ───────────────────────────────────────────────────────────
+  /* Documento aparte solo con los stickers, al tamaño exacto de la etiqueta: así el
+     navegador no encoge la página del admin para que quepa (Safari lo hace). */
+  function documentoImpresion(imagenes, t) {
+    var ancho = t.anchoMm + "mm";
+    var alto = (t.altoMm - AJUSTE_ALTO_MM) + "mm";
+    var estilo = "@page{size:" + t.anchoMm + "mm " + t.altoMm + "mm;margin:0}" +
+      "html,body{margin:0;padding:0;background:#fff}" +
+      "img{display:block;width:" + ancho + ";height:" + alto + ";image-rendering:pixelated;" +
+      "break-after:page;page-break-after:always}" +
+      "img:last-child{break-after:auto;page-break-after:auto}";
+    var cuerpo = imagenes.map(function (src, i) {
+      return '<img alt="Sticker ' + (i + 1) + '" src="' + src + '">';
+    }).join("");
+    return "<!DOCTYPE html><html><head><meta charset='utf-8'><title>Guía de envío</title>" +
+      "<style>" + estilo + "</style></head><body>" + cuerpo + "</body></html>";
+  }
+
   function imprimirSistema() {
     var t = tamanoEtiqueta();
     var total = numeroPaquetes();
     var d = datosFormulario();
-    var zona = $("g-zona-impresion");
-    zona.innerHTML = "";
+    var imagenes = [];
     for (var p = 1; p <= total; p++) {
-      var img = new Image();
-      img.alt = "Sticker " + p + " de " + total;
-      img.src = renderizar(document.createElement("canvas"), d, p, total).toDataURL("image/png");
-      img.style.width = t.anchoMm + "mm";
-      img.style.height = t.altoMm + "mm";
-      zona.appendChild(img);
+      imagenes.push(renderizar(document.createElement("canvas"), d, p, total).toDataURL("image/png"));
     }
-    $("g-estilo-pagina").textContent =
-      "@page { size: " + t.anchoMm + "mm " + t.altoMm + "mm; margin: 0; }";
-    window.print();
+    var anterior = $("g-marco-impresion");
+    if (anterior) { anterior.remove(); }
+    var marco = document.createElement("iframe");
+    marco.id = "g-marco-impresion";
+    marco.title = "Impresión de la guía";
+    marco.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
+    marco.onload = function () {
+      marco.contentWindow.focus();
+      marco.contentWindow.print();
+    };
+    marco.srcdoc = documentoImpresion(imagenes, t);
+    document.body.appendChild(marco);
   }
 
   // ── Vista previa e inicialización ───────────────────────────────────────
