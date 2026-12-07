@@ -16,8 +16,12 @@
   var MAX_INTENTOS_AJUSTE = 8;
   var UMBRAL_NEGRO = 150;              // luminancia por debajo de esto = punto negro
   var AJUSTE_ALTO_MM = 0.5;            // evita que el redondeo cree una página en blanco
+  var ALTO_LOGO_MM = 13;
+  var MAX_ANCHO_LOGO_MM = 45;
+  var FRACCION_MAX_LOGO = 0.42;         // del ancho útil: deja sitio al título
 
   var $ = function (id) { return document.getElementById(id); };
+  var logo = null;                     // Image ya cargada, o null si la empresa no tiene
 
   // ── Preferencias del navegador (tamaño) ─────────────────────
   function leerPrefs() {
@@ -88,6 +92,86 @@
     return lineas;
   }
 
+  /* Encabezado negro con el título y la fecha (cuando no hay logo). */
+  function encabezadoNegro(ctx, d, ancho, m, u) {
+    var altoEnc = Math.round(9 * u);
+    ctx.fillRect(0, 0, ancho, altoEnc + m);
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold " + Math.round(5 * u) + "px Arial, Helvetica, sans-serif";
+    ctx.fillText("GUÍA DE ENVÍO", m, m + Math.round(1.5 * u));
+    if (d.fecha) {
+      ctx.font = "bold " + Math.round(3.4 * u) + "px Arial, Helvetica, sans-serif";
+      ctx.fillText(d.fecha, ancho - m - ctx.measureText(d.fecha).width, m + Math.round(2.4 * u));
+    }
+    ctx.fillStyle = "#000";
+    return altoEnc + m + Math.round(2.5 * u);
+  }
+
+  /* Logo a la izquierda; título y fecha a la derecha; línea gruesa debajo. */
+  function encabezadoConLogo(ctx, d, ancho, m, u) {
+    var alto = Math.round(ALTO_LOGO_MM * u);
+    var anchoLogo = Math.min(Math.round(MAX_ANCHO_LOGO_MM * u),
+                             Math.round((ancho - 2 * m) * FRACCION_MAX_LOGO),
+                             Math.round(alto * logo.naturalWidth / logo.naturalHeight));
+    var altoLogo = Math.round(anchoLogo * logo.naturalHeight / logo.naturalWidth);
+    ctx.drawImage(logoTramado(anchoLogo, altoLogo), m, m + Math.round((alto - altoLogo) / 2));
+    // El título se achica si no cabe entre el logo y el borde derecho.
+    var libre = ancho - 2 * m - anchoLogo - Math.round(3 * u);
+    var titulo = "GUÍA DE ENVÍO";
+    var tamTitulo = 4.6 * u;
+    ctx.font = "bold " + Math.round(tamTitulo) + "px Arial, Helvetica, sans-serif";
+    var anchoTitulo = ctx.measureText(titulo).width;
+    if (anchoTitulo > libre) {
+      tamTitulo *= libre / anchoTitulo;
+      ctx.font = "bold " + Math.floor(tamTitulo) + "px Arial, Helvetica, sans-serif";
+    }
+    ctx.fillText(titulo, ancho - m - ctx.measureText(titulo).width, m + Math.round(2 * u));
+    if (d.fecha) {
+      ctx.font = "bold " + Math.round(Math.min(3.4 * u, tamTitulo * 0.8)) + "px Arial, Helvetica, sans-serif";
+      ctx.fillText(d.fecha, ancho - m - ctx.measureText(d.fecha).width,
+                   m + Math.round(2 * u + tamTitulo * 1.35));
+    }
+    var y = m + alto + Math.round(1.5 * u);
+    ctx.fillRect(m, y, ancho - 2 * m, Math.max(3, Math.round(0.8 * u)));
+    return y + Math.round(3 * u);
+  }
+
+  /* Logo al tamaño final en blanco y negro con tramado (Floyd–Steinberg), para que
+     los colores y degradados se vean como puntos en la térmica y no desaparezcan. */
+  function logoTramado(ancho, alto) {
+    var lienzo = document.createElement("canvas");
+    lienzo.width = ancho;
+    lienzo.height = alto;
+    var ctx = lienzo.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, ancho, alto);
+    ctx.drawImage(logo, 0, 0, ancho, alto);
+    var img = ctx.getImageData(0, 0, ancho, alto);
+    var px = img.data;
+    var gris = new Float32Array(ancho * alto);
+    for (var i = 0; i < gris.length; i++) { gris[i] = px[i * 4]; }
+    for (var y = 0; y < alto; y++) {
+      for (var x = 0; x < ancho; x++) {
+        var k = y * ancho + x;
+        var nuevo = gris[k] < 128 ? 0 : 255;
+        var error = gris[k] - nuevo;
+        gris[k] = nuevo;
+        if (x + 1 < ancho) { gris[k + 1] += error * 7 / 16; }
+        if (y + 1 < alto) {
+          if (x > 0) { gris[k + ancho - 1] += error * 3 / 16; }
+          gris[k + ancho] += error * 5 / 16;
+          if (x + 1 < ancho) { gris[k + ancho + 1] += error / 16; }
+        }
+      }
+    }
+    for (var j = 0; j < gris.length; j++) {
+      px[j * 4] = px[j * 4 + 1] = px[j * 4 + 2] = gris[j];
+      px[j * 4 + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    return lienzo;
+  }
+
   /* Dibuja el contenido y devuelve la altura usada (en puntos). */
   function dibujar(ctx, d, ancho, alto, escala, paquete, total) {
     var m = Math.round(3 * PUNTOS_POR_MM * escala);       // margen
@@ -120,18 +204,7 @@
     ctx.fillStyle = "#000";
     ctx.textBaseline = "top";
 
-    // Encabezado negro
-    var altoEnc = Math.round(9 * u);
-    ctx.fillRect(0, 0, ancho, altoEnc + m);
-    ctx.fillStyle = "#fff";
-    fuente(5, true);
-    ctx.fillText("GUÍA DE ENVÍO", m, m + Math.round(1.5 * u));
-    if (d.fecha) {
-      fuente(3.4, true);
-      ctx.fillText(d.fecha, ancho - m - ctx.measureText(d.fecha).width, m + Math.round(2.4 * u));
-    }
-    ctx.fillStyle = "#000";
-    y = altoEnc + m + Math.round(2.5 * u);
+    y = logo ? encabezadoConLogo(ctx, d, ancho, m, u) : encabezadoNegro(ctx, d, ancho, m, u);
 
     etiqueta("REMITENTE");
     texto(d.remitenteNombre, 4, true, 1);
@@ -254,6 +327,16 @@
     guardarPrefs({ tamano: valor("g-tamano") });
   }
 
+  function cargarLogo(listo) {
+    var nodo = $("g-logo");
+    var src = nodo ? JSON.parse(nodo.textContent || '""') : "";
+    if (!src) { listo(); return; }
+    var img = new Image();
+    img.onload = function () { logo = img; listo(); };
+    img.onerror = function () { listo(); };   // sin logo: se usa el encabezado negro
+    img.src = src;
+  }
+
   function iniciar() {
     var prefs = leerPrefs();
     if (prefs.tamano) { $("g-tamano").value = prefs.tamano; }
@@ -261,6 +344,7 @@
     $("g-form").addEventListener("change", actualizarVista);
     $("g-btn-sistema").addEventListener("click", imprimirSistema);
     actualizarVista();
+    cargarLogo(actualizarVista);
   }
 
   document.addEventListener("DOMContentLoaded", iniciar);

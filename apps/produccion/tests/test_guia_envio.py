@@ -115,3 +115,67 @@ class GuiaViewTest(TestCase):
         resp = self.client.get(reverse("admin:produccion_venta_changelist"))
 
         self.assertContains(resp, reverse("admin:venta-guia", args=[self.venta.pk]))
+
+
+class LogoGuiaTest(TestCase):
+    """Logo de la empresa como data URI PNG en gris para el sticker."""
+
+    @staticmethod
+    def _png_color(modo="RGBA", tam=(1200, 400)):
+        import io
+
+        from PIL import Image
+
+        buf = io.BytesIO()
+        Image.new(modo, tam, (200, 30, 90, 255) if modo == "RGBA" else (200, 30, 90)).save(buf, "PNG")
+        return buf.getvalue()
+
+    def test_sin_empresa_o_sin_logo_devuelve_vacio(self):
+        from apps.produccion.services.guia_logo import logo_data_uri
+
+        self.assertEqual(logo_data_uri(None), "")
+        self.assertEqual(logo_data_uri(Empresa(nombre="Sin logo")), "")
+
+    def test_convierte_a_png_gris_y_reduce_tamano(self):
+        import base64
+        import io
+        from unittest import mock
+
+        from PIL import Image
+
+        from apps.produccion.services import guia_logo
+
+        empresa = Empresa(nombre="Con logo", logo="empresas/logos/logo.png")
+        with mock.patch.object(guia_logo, "_bytes_logo", return_value=self._png_color()):
+            uri = guia_logo.logo_data_uri(empresa)
+
+        self.assertTrue(uri.startswith("data:image/png;base64,"))
+        with Image.open(io.BytesIO(base64.b64decode(uri.split(",", 1)[1]))) as img:
+            self.assertEqual(img.mode, "L")
+            self.assertLessEqual(img.width, guia_logo.MAX_ANCHO_LOGO_PX)
+            self.assertLessEqual(img.height, guia_logo.MAX_ALTO_LOGO_PX)
+
+    def test_logo_que_falla_no_rompe_la_guia(self):
+        from unittest import mock
+
+        from apps.produccion.services import guia_logo
+
+        empresa = Empresa(nombre="Logo roto", logo="empresas/logos/roto.png")
+        with mock.patch.object(guia_logo, "_bytes_logo", side_effect=OSError("sin red")):
+            self.assertEqual(guia_logo.logo_data_uri(empresa), "")
+        with mock.patch.object(guia_logo, "_bytes_logo", return_value=b"no es una imagen"):
+            self.assertEqual(guia_logo.logo_data_uri(empresa), "")
+
+    def test_la_vista_incluye_el_logo_en_la_pagina(self):
+        from unittest import mock
+
+        from apps.produccion.services import guia_envio
+
+        venta = crear_venta(Empresa.objects.create(nombre="Taller"))
+        admin = User.objects.create_superuser("admin", "admin@example.com", "clave-test-123")
+        self.client.force_login(admin)
+        with mock.patch.object(guia_envio, "logo_data_uri", return_value="data:image/png;base64,QUJD"):
+            resp = self.client.get(reverse("admin:venta-guia", args=[venta.pk]))
+
+        self.assertContains(resp, 'id="g-logo"')
+        self.assertContains(resp, "data:image/png;base64,QUJD")

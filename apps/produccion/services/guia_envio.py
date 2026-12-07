@@ -1,9 +1,9 @@
 """
 services/guia_envio.py
-Datos del sticker de guía de envío de una Venta (remitente, destinatario, pedido).
+Datos del sticker de guía de envío de una Venta (logo, remitente, destinatario, pedido).
 
 El sticker se dibuja en el navegador (canvas) y se imprime en la impresora térmica
-por Bluetooth o con el diálogo de impresión; aquí solo se arma la información inicial,
+con el diálogo de impresión; aquí solo se arma la información inicial,
 que el usuario puede editar antes de imprimir.
 """
 from __future__ import annotations
@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 
 from apps.produccion.models import Empresa, Pedido, Venta
+from apps.produccion.services.guia_logo import logo_data_uri
 
 
 @dataclass(frozen=True)
@@ -25,6 +26,7 @@ class DatosGuia:
     destinatario_direccion: str
     pedidos: str
     fecha: str
+    logo: str = ""
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -65,4 +67,5 @@ def datos_guia(venta: Venta) -> DatosGuia:
                                         + [c.direccion for c in clientes]),
         pedidos=", ".join(numeros) or f"Venta #{venta.pk}",
         fecha=venta.fecha.strftime("%d/%m/%Y") if venta.fecha else "",
+        logo=logo_data_uri(empresa),
     )
