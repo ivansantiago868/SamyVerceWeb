@@ -1,0 +1,129 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block extrastyle %}
+{{ block.super }}
+<style id="g-estilo-pagina"></style>
+<style>
+  .g-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,420px); gap:24px; align-items:start; }
+  @media (max-width: 900px) { .g-grid { grid-template-columns:1fr; } }
+  .g-card { background:var(--body-bg); border:1px solid var(--hairline-color); border-radius:8px; padding:16px 20px; margin-bottom:16px; }
+  .g-card h2 { margin:0 0 12px; font-size:15px; }
+  .g-fila { display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px 16px; }
+  .g-campo label { display:block; font-weight:600; margin-bottom:3px; }
+  .g-campo input[type=text], .g-campo input[type=number], .g-campo textarea, .g-campo select { width:100%; box-sizing:border-box; }
+  .g-campo textarea { min-height:52px; }
+  .g-ancho { grid-column:1 / -1; }
+  .g-preview { position:sticky; top:12px; }
+  #g-canvas { width:100%; height:auto; border:1px solid #999; background:#fff; box-shadow:0 2px 8px rgba(0,0,0,.15); }
+  .g-botones { display:flex; flex-direction:column; gap:8px; margin-top:12px; }
+  .g-botones button { padding:11px 16px; border:none; border-radius:5px; font-weight:700; cursor:pointer; font-size:14px; }
+  #g-btn-sistema { background:#1565c0; color:#fff; }
+  .g-help { color:var(--body-quiet-color); font-size:12px; }
+  #g-zona-impresion { display:none; }
+  @media print {
+    body * { visibility:hidden; }
+    #g-zona-impresion, #g-zona-impresion * { visibility:visible; }
+    #g-zona-impresion { display:block; position:absolute; left:0; top:0; }
+    #g-zona-impresion img { display:block; page-break-after:always; break-after:page; }
+  }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Inicio</a>
+  &rsaquo; <a href="{% url 'admin:produccion_venta_changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+  &rsaquo; <a href="{% url 'admin:produccion_venta_change' venta.pk %}">{{ venta }}</a>
+  &rsaquo; Guía de envío
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+  <div class="g-grid">
+
+    <form id="g-form" onsubmit="return false" autocomplete="off">
+      <div class="g-card">
+        <h2>Destinatario</h2>
+        <div class="g-fila">
+          <div class="g-campo g-ancho"><label for="g-destinatario_nombre">Nombre de quien recibe</label>
+            <input type="text" id="g-destinatario_nombre" value="{{ guia.destinatario_nombre }}"></div>
+          <div class="g-campo"><label for="g-destinatario_telefono">Teléfono</label>
+            <input type="text" id="g-destinatario_telefono" value="{{ guia.destinatario_telefono }}"></div>
+          <div class="g-campo"><label for="g-destinatario_documento">Documento</label>
+            <input type="text" id="g-destinatario_documento" value="{{ guia.destinatario_documento }}"></div>
+          <div class="g-campo g-ancho"><label for="g-destinatario_direccion">Dirección</label>
+            <textarea id="g-destinatario_direccion" rows="2">{{ guia.destinatario_direccion }}</textarea></div>
+          <div class="g-campo"><label for="g-destinatario_ciudad">Ciudad / Departamento</label>
+            <input type="text" id="g-destinatario_ciudad" placeholder="Ej: Medellín, Antioquia"></div>
+        </div>
+      </div>
+
+      <div class="g-card">
+        <h2>Envío</h2>
+        <div class="g-fila">
+          <div class="g-campo"><label for="g-pedidos">Pedido(s)</label>
+            <input type="text" id="g-pedidos" value="{{ guia.pedidos }}"></div>
+          <div class="g-campo"><label for="g-fecha">Fecha</label>
+            <input type="text" id="g-fecha" value="{{ guia.fecha }}"></div>
+          <div class="g-campo"><label for="g-transportadora">Transportadora</label>
+            <input type="text" id="g-transportadora" placeholder="Ej: Servientrega, Interrapidísimo"></div>
+          <div class="g-campo"><label for="g-numero_guia">N° de guía</label>
+            <input type="text" id="g-numero_guia"></div>
+          <div class="g-campo"><label for="g-paquetes">Cantidad de paquetes</label>
+            <input type="number" id="g-paquetes" min="1" max="50" value="1">
+            <div class="g-help">Imprime un sticker por paquete («1 de 2», «2 de 2»).</div></div>
+          <div class="g-campo"><label><input type="checkbox" id="g-fragil" checked> Marcar como FRÁGIL</label></div>
+          <div class="g-campo g-ancho"><label for="g-observaciones">Observaciones</label>
+            <input type="text" id="g-observaciones" placeholder="Ej: Entregar en portería / Pago contra entrega"></div>
+        </div>
+      </div>
+
+      <div class="g-card">
+        <h2>Remitente</h2>
+        <div class="g-fila">
+          <div class="g-campo"><label for="g-remitente_nombre">Nombre</label>
+            <input type="text" id="g-remitente_nombre" value="{{ guia.remitente_nombre }}"></div>
+          <div class="g-campo"><label for="g-remitente_nit">NIT</label>
+            <input type="text" id="g-remitente_nit" value="{{ guia.remitente_nit }}"></div>
+          <div class="g-campo"><label for="g-remitente_telefono">Teléfono</label>
+            <input type="text" id="g-remitente_telefono" value="{{ guia.remitente_telefono }}"></div>
+          <div class="g-campo g-ancho"><label for="g-remitente_direccion">Dirección</label>
+            <textarea id="g-remitente_direccion" rows="2">{{ guia.remitente_direccion }}</textarea></div>
+        </div>
+      </div>
+
+      <div class="g-card">
+        <h2>Impresora</h2>
+        <div class="g-fila">
+          <div class="g-campo"><label for="g-tamano">Tamaño del sticker</label>
+            <select id="g-tamano">
+              <option value="100x150">100 × 150 mm (4×6")</option>
+              <option value="100x100">100 × 100 mm</option>
+              <option value="100x75">100 × 75 mm</option>
+              <option value="76x130">76 × 130 mm</option>
+              <option value="75x50">75 × 50 mm</option>
+              <option value="60x40">60 × 40 mm</option>
+            </select></div>
+        </div>
+      </div>
+    </form>
+
+    <div class="g-preview">
+      <div class="g-card">
+        <h2>Vista previa</h2>
+        <canvas id="g-canvas" aria-label="Vista previa del sticker de guía"></canvas>
+        <div class="g-botones">
+          <button type="button" id="g-btn-sistema">🖨️ Imprimir</button>
+        </div>
+        <p class="g-help">En el diálogo elige la impresora <strong>Etiquetas Y813 100x150</strong>,
+          tamaño 100 × 150 mm y escala al 100 %. Imprime un sticker por paquete.</p>
+      </div>
+    </div>
+
+  </div>
+  <div id="g-zona-impresion"></div>
+</div>
+<script src="{% static 'js/guia_termica.js' %}"></script>
+{% endblock %}

@@ -8,11 +8,13 @@ from django.contrib import admin
 from django.http import HttpResponse, HttpResponseNotAllowed, Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.template.loader import render_to_string
+from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.html import format_html, mark_safe
 
 from apps.produccion.models import Venta, Pedido, Tarea
 from apps.produccion.admin.mixins import EmpresaMixin, VentaForm
+from apps.produccion.services.guia_envio import datos_guia
 
 
 @admin.register(Venta)
@@ -20,7 +22,7 @@ class VentaAdmin(EmpresaMixin, admin.ModelAdmin):
     grupos_empresa    = {"Maker"}
     form              = VentaForm
     list_display      = ("numeros_pedido", "fecha", "clientes_nombre", "precio_total_fmt",
-                         "btn_imprimir", "btn_entregado", "btn_cancelado")
+                         "btn_imprimir", "btn_guia", "btn_entregado", "btn_cancelado")
     list_filter       = ("fecha",)
     search_fields     = ("pedidos__numero_pedido", "pedidos__cliente__nombre")
     ordering          = ("-fecha",)
@@ -48,6 +50,11 @@ class VentaAdmin(EmpresaMixin, admin.ModelAdmin):
                 name="venta-cotizacion",
             ),
             path(
+                "<int:venta_id>/guia/",
+                self.admin_site.admin_view(self.guia_view),
+                name="venta-guia",
+            ),
+            path(
                 "<int:venta_id>/marcar/<str:nuevo_estado>/",
                 self.admin_site.admin_view(self.marcar_estado_view),
                 name="venta-marcar-estado",
@@ -64,6 +71,17 @@ class VentaAdmin(EmpresaMixin, admin.ModelAdmin):
             {"venta": venta, "pedidos": pedidos, "total": total, "cliente": cliente},
             request=request,
         ))
+
+    def guia_view(self, request, venta_id):
+        """Sticker de guía de envío para la impresora térmica (Bluetooth o diálogo de impresión)."""
+        venta = get_object_or_404(self.get_queryset(request), pk=venta_id)
+        return TemplateResponse(request, "admin/produccion/venta/guia_envio.html", {
+            **self.admin_site.each_context(request),
+            "title": f"Guía de envío — {venta}",
+            "opts": self.model._meta,
+            "venta": venta,
+            "guia": datos_guia(venta).to_dict(),
+        })
 
     def marcar_estado_view(self, request, venta_id, nuevo_estado):
         if request.method != "POST":
@@ -118,6 +136,19 @@ class VentaAdmin(EmpresaMixin, admin.ModelAdmin):
             url,
         )
     btn_imprimir.short_description = "Cotización"
+
+    def btn_guia(self, obj):
+        url = reverse("admin:venta-guia", args=[obj.pk])
+        return format_html(
+            '<a href="{}" target="_blank" rel="noopener noreferrer"'
+            ' onclick="event.stopPropagation()"'
+            ' style="display:inline-block;background:#6a1b9a;color:#fff;'
+            'padding:4px 12px;border-radius:4px;text-decoration:none;'
+            'font-size:12px;font-weight:bold;white-space:nowrap">'
+            '🏷️ Guía</a>',
+            url,
+        )
+    btn_guia.short_description = "Envío"
 
     def _venta_finalizada(self, obj):
         """Devuelve el estado si TODOS los pedidos de la venta ya están en
@@ -218,11 +249,12 @@ class VentaAdmin(EmpresaMixin, admin.ModelAdmin):
         if not obj.pk:
             return mark_safe('<p style="color:#6c757d;font-style:italic">Guarda primero para generar la cotización.</p>')
         url = reverse("admin:venta-cotizacion", args=[obj.pk])
+        url_guia = reverse("admin:venta-guia", args=[obj.pk])
+        estilo = ('display:inline-block;color:#fff;padding:9px 20px;border-radius:5px;'
+                  'text-decoration:none;font-weight:bold;font-size:13px;margin-right:8px')
         return format_html(
-            '<a href="{}" target="_blank" style="display:inline-block;'
-            'background:#417690;color:#fff;padding:9px 20px;border-radius:5px;'
-            'text-decoration:none;font-weight:bold;font-size:13px">'
-            '📄 Ver / Imprimir Cotización</a>',
-            url,
+            '<a href="{}" target="_blank" style="{}background:#417690">📄 Ver / Imprimir Cotización</a>'
+            '<a href="{}" target="_blank" style="{}background:#6a1b9a">🏷️ Sticker de guía de envío</a>',
+            url, estilo, url_guia, estilo,
         )
     accion_cotizacion.short_description = "Generar cotización"
