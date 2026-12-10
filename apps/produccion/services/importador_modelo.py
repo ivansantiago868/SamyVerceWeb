@@ -212,7 +212,7 @@ def guardar_archivo_3mf(figura: Figura, contenido: bytes, nombre: str) -> Figura
 def descargar_adjuntos(figura: Figura, imagenes: tuple[str, ...],
                        archivo_3mf: ArchivoRemoto | None,
                        procesar_ia: bool = False) -> ResultadoDescargas:
-    creadas, archivos, errores = 0, 0, []
+    creadas, archivos, errores, fallidas = 0, 0, [], []
     if archivo_3mf is not None:
         try:
             contenido, _tipo = _descargar(archivo_3mf.url, MAX_BYTES_3MF)
@@ -232,7 +232,24 @@ def descargar_adjuntos(figura: Figura, imagenes: tuple[str, ...],
         except Exception as exc:  # una imagen fallida no debe tumbar la importación
             logger.warning("No se pudo importar la imagen %s de la figura %s: %s", url, figura.pk, exc)
             errores.append(f"Imagen {indice + 1}: {exc}")
+            fallidas.append(url)
+    if imagenes:
+        # Lo que falló queda guardado para reintentarlo con el botón de la ficha.
+        Figura.objects.filter(pk=figura.pk).update(imagenes_pendientes=fallidas)
     return ResultadoDescargas(creadas, archivos, tuple(errores))
+
+
+def reintentar_imagenes_pendientes(figura: Figura, en_segundo_plano: bool = False) -> ResultadoDescargas:
+    """Vuelve a descargar las imágenes que fallaron al importar la figura."""
+    pendientes = tuple(Figura.objects.values_list("imagenes_pendientes", flat=True).get(pk=figura.pk))
+    if not pendientes:
+        return ResultadoDescargas()
+    if en_segundo_plano:
+        threading.Thread(
+            target=_descargar_en_hilo, args=(figura.pk, pendientes, None, False), daemon=True,
+        ).start()
+        return ResultadoDescargas()
+    return descargar_adjuntos(figura, pendientes, None)
 
 
 def _descargar_en_hilo(figura_pk: int, imagenes: tuple[str, ...],

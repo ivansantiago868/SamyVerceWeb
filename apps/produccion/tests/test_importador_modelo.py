@@ -14,6 +14,7 @@ from apps.produccion.models import (
 )
 from apps.produccion.services.importador_modelo import (
     ModeloDuplicadoError, OpcionesCotizacion, cotizar_modelo, crear_figura_desde_modelo,
+    reintentar_imagenes_pendientes,
 )
 from apps.produccion.services.makerworld import modelo_manual, parsear_payload
 from apps.produccion.tests.test_makerworld import payload_ejemplo
@@ -125,6 +126,24 @@ class ImportadorModeloTest(TestCase):
         self.assertEqual(resultado.descargas.imagenes_creadas, 1)
         imagen = FiguraImagen.objects.get(figura=resultado.figura)
         self.assertTrue(imagen.imagen.name.endswith(".png"))
+
+    @patch("apps.produccion.services.importador_modelo.requests.get")
+    def test_guarda_las_imagenes_que_fallaron_para_reintentar(self, mock_get):
+        mock_get.return_value = respuesta_imagen(b"<html>", tipo="text/html")
+        resultado = crear_figura_desde_modelo(self.modelo, empresa=None, opciones=self.opciones)
+        figura = Figura.objects.get(pk=resultado.figura.pk)
+        self.assertEqual(figura.imagenes_pendientes, list(self.modelo.imagenes))
+
+    @patch("apps.produccion.services.importador_modelo.requests.get")
+    def test_reintentar_descarga_las_pendientes_y_limpia_la_lista(self, mock_get):
+        mock_get.return_value = respuesta_imagen(b"<html>", tipo="text/html")
+        figura = crear_figura_desde_modelo(self.modelo, empresa=None, opciones=self.opciones).figura
+        mock_get.return_value = respuesta_imagen()
+        resultado = reintentar_imagenes_pendientes(figura)
+        figura.refresh_from_db()
+        self.assertEqual(resultado.imagenes_creadas, 1)
+        self.assertEqual(figura.imagenes_pendientes, [])
+        self.assertEqual(FiguraImagen.objects.filter(figura=figura).count(), 1)
 
     @patch("apps.produccion.services.importador_modelo.requests.get")
     def test_contenido_que_no_es_imagen_se_rechaza_aunque_diga_image(self, mock_get):

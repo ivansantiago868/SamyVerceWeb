@@ -52,6 +52,10 @@ class Figura(models.Model):
                                       help_text="Link de la publicación en Facebook Marketplace.")
     marketplace_publicado_en = models.DateTimeField(null=True, blank=True,
                                                     verbose_name="Publicado en Marketplace el")
+    imagenes_pendientes = models.JSONField(
+        default=list, blank=True, verbose_name="Imágenes pendientes de descargar",
+        help_text="URLs de imágenes importadas que no se pudieron descargar; se reintentan desde la ficha.",
+    )
     creado_en   = models.DateTimeField(auto_now_add=True)
     actualizado_en = models.DateTimeField(auto_now=True)
 

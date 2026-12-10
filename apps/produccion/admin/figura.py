@@ -4,8 +4,9 @@ from django.contrib.admin.views.autocomplete import AutocompleteJsonView
 from django.contrib.admin.widgets import AutocompleteSelect
 from django.core.exceptions import PermissionDenied
 from django.db.models import Sum
-from django.http import JsonResponse
-from django.shortcuts import get_object_or_404
+from django.contrib import messages
+from django.http import HttpResponseNotAllowed, JsonResponse
+from django.shortcuts import get_object_or_404, redirect
 from django.urls import path, reverse
 from django.utils.html import format_html, format_html_join, mark_safe
 from django.forms.models import BaseInlineFormSet
@@ -322,11 +323,11 @@ class FiguraAdmin(EmpresaMixin, admin.ModelAdmin):
     list_filter        = ("categorias", "etiquetas", EnMarketplaceFilter)
     filter_horizontal  = ("categorias", "etiquetas")
     search_fields      = ("nombre", "descripcion")
-    readonly_fields    = ("costo_total_display", "precio_total_display", "creado_en", "actualizado_en", "carrusel_ia", "boton_generar_ia", "boton_marketplace")
-    inlines            = [FiguraImagenInline, FiguraColorInline, FiguraTipoInline, FiguraArchivo3MFInline, FiguraPiezaInline, FiguraPiezaMaterialInline]
+    readonly_fields    = ("costo_total_display", "precio_total_display", "creado_en", "actualizado_en", "carrusel_ia", "boton_generar_ia", "boton_marketplace", "boton_imagenes_pendientes")
+    inlines           = [FiguraImagenInline, FiguraColorInline, FiguraTipoInline, FiguraArchivo3MFInline, FiguraPiezaInline, FiguraPiezaMaterialInline]
     fieldsets = (
         ("Galería", {
-            "fields": ("carrusel_ia", "boton_marketplace"),
+            "fields": ("carrusel_ia", "boton_imagenes_pendientes", "boton_marketplace"),
             "description": "Respeta lo elegido en \"Mostrar en carrusel\" por cada imagen (Solo IA / "
                            "Solo original / Ambas). Se actualiza al guardar.",
         }),
@@ -385,6 +386,9 @@ class FiguraAdmin(EmpresaMixin, admin.ModelAdmin):
             path("<int:figura_id>/marketplace/fotos.zip",
                  self.admin_site.admin_view(self.marketplace_fotos_view),
                  name="figura-marketplace-fotos"),
+            path("<int:figura_id>/reintentar-imagenes/",
+                 self.admin_site.admin_view(self.reintentar_imagenes_view),
+                 name="figura-reintentar-imagenes"),
             path("insumo-color-tipo-autocomplete/",
                  self.admin_site.admin_view(InsumoColorTipoAutocompleteJsonView.as_view(admin_site=self.admin_site)),
                  name="figura_insumo_color_tipo_autocomplete"),
@@ -399,6 +403,35 @@ class FiguraAdmin(EmpresaMixin, admin.ModelAdmin):
     def marketplace_fotos_view(self, request, figura_id):
         from apps.produccion.views.marketplace_figura import fotos_marketplace_zip
         return fotos_marketplace_zip(request, get_object_or_404(self.get_queryset(request), pk=figura_id))
+
+    def reintentar_imagenes_view(self, request, figura_id):
+        from apps.produccion.services.importador_modelo import reintentar_imagenes_pendientes
+        if request.method != "POST":
+            return HttpResponseNotAllowed(["POST"])
+        figura = get_object_or_404(self.get_queryset(request), pk=figura_id)
+        cantidad = len(figura.imagenes_pendientes)
+        reintentar_imagenes_pendientes(figura, en_segundo_plano=True)
+        if cantidad:
+            messages.info(request, f"Descargando {cantidad} imagen(es) de MakerWorld. "
+                                   "Recarga la página en un minuto para verlas.")
+        return redirect("admin:produccion_figura_change", figura.pk)
+
+    @admin.display(description="Imágenes importadas")
+    def boton_imagenes_pendientes(self, obj):
+        cantidad = len(obj.imagenes_pendientes or []) if obj and obj.pk else 0
+        if not cantidad:
+            return "—"
+        texto = "1 imagen no se pudo descargar" if cantidad == 1 else f"{cantidad} imágenes no se pudieron descargar"
+        # El botón envía el formulario de la ficha a otra URL (POST con su CSRF);
+        # no guarda los cambios de la figura.
+        return format_html(
+            '<span style="color:#b45309;font-weight:600">⚠️ {}</span> '
+            '<button type="submit" formaction="{}" formmethod="post" formnovalidate'
+            ' style="margin-left:8px;background:#417690;color:#fff;border:none;'
+            'padding:6px 14px;border-radius:4px;font-weight:bold;cursor:pointer">'
+            '🔄 Volver a cargar imágenes</button>',
+            texto, reverse("admin:figura-reintentar-imagenes", args=[obj.pk]),
+        )
 
     @admin.display(description="Marketplace")
     def boton_marketplace(self, obj):
