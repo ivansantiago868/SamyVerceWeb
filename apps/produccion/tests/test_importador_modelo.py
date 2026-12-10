@@ -117,6 +117,22 @@ class ImportadorModeloTest(TestCase):
         self.assertEqual(len(resultado.descargas.errores), 1)
         self.assertTrue(Figura.objects.filter(pk=resultado.figura.pk).exists())
 
+    @patch("apps.produccion.services.importador_modelo.requests.get")
+    def test_imagen_con_tipo_generico_se_reconoce_por_contenido(self, mock_get):
+        # El CDN de MakerWorld responde "application/octet-stream" para sus JPG/PNG.
+        mock_get.return_value = respuesta_imagen(PNG_1PX, tipo="application/octet-stream")
+        resultado = crear_figura_desde_modelo(self.modelo, empresa=None, opciones=self.opciones)
+        self.assertEqual(resultado.descargas.imagenes_creadas, 1)
+        imagen = FiguraImagen.objects.get(figura=resultado.figura)
+        self.assertTrue(imagen.imagen.name.endswith(".png"))
+
+    @patch("apps.produccion.services.importador_modelo.requests.get")
+    def test_contenido_que_no_es_imagen_se_rechaza_aunque_diga_image(self, mock_get):
+        mock_get.return_value = respuesta_imagen(b"<html>hola</html>", tipo="image/jpeg")
+        resultado = crear_figura_desde_modelo(self.modelo, empresa=None, opciones=self.opciones)
+        self.assertEqual(resultado.descargas.imagenes_creadas, 0)
+        self.assertEqual(len(resultado.descargas.errores), 1)
+
 
 ZIP_3MF = b"PK\x03\x04" + b"\x00" * 64
 URL_3MF = "https://makerworld.bblmw.com/makerworld/model/X/modelo.3mf?exp=1&key=abc"

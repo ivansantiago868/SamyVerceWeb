@@ -37,10 +37,21 @@ MAX_REDIRECCIONES = 3
 MAX_BYTES_IMAGEN = 10 * 1024 * 1024
 MAX_BYTES_3MF = 150 * 1024 * 1024
 FIRMA_ZIP = b"PK\x03\x04"  # un .3mf es un ZIP
-EXTENSIONES_POR_TIPO = {
-    "image/png": "png", "image/jpeg": "jpg", "image/jpg": "jpg",
-    "image/webp": "webp", "image/gif": "gif",
-}
+# El formato se reconoce por los primeros bytes del archivo y no por el
+# Content-Type: el CDN de MakerWorld responde "application/octet-stream".
+FIRMAS_IMAGEN = (
+    (b"\x89PNG\r\n\x1a\n", "png"),
+    (b"\xff\xd8\xff", "jpg"),
+    (b"GIF87a", "gif"),
+    (b"GIF89a", "gif"),
+)
+
+
+def extension_imagen(contenido: bytes) -> str | None:
+    """Extensión según la firma del archivo, o None si no es una imagen admitida."""
+    if contenido[:4] == b"RIFF" and contenido[8:12] == b"WEBP":
+        return "webp"
+    return next((ext for firma, ext in FIRMAS_IMAGEN if contenido.startswith(firma)), None)
 
 
 class ModeloDuplicadoError(ValueError):
@@ -177,9 +188,9 @@ def _descargar(url: str, max_bytes: int) -> tuple[bytes, str]:
 
 def _descargar_imagen(url: str) -> tuple[bytes, str]:
     contenido, tipo = _descargar(url, MAX_BYTES_IMAGEN)
-    extension = EXTENSIONES_POR_TIPO.get(tipo)
+    extension = extension_imagen(contenido)
     if not extension:
-        raise ValueError(f"tipo de archivo no permitido ({tipo or 'desconocido'})")
+        raise ValueError(f"el archivo no es una imagen PNG, JPG, WEBP o GIF ({tipo or 'sin tipo'})")
     return contenido, extension
 
 
