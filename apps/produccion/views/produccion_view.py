@@ -7,6 +7,7 @@ Lógica de negocio → controllers/
 import io
 import zipfile
 
+from django.db.models import Exists, OuterRef
 from django.http import HttpResponse
 from rest_framework import viewsets, filters, status
 from rest_framework.decorators import action
@@ -23,6 +24,9 @@ from apps.produccion.serializers import (
 )
 from apps.produccion.services import PedidoService, VentaService, TareaService
 from apps.produccion.controllers.variables_fijas_controller import VariablesFijasController
+
+# Categoría que el catálogo público muestra al final.
+CATEGORIA_GAMING = "Video Juegos"
 
 
 # ── Mixin multi-tenant para ViewSets ─────────────────────────
@@ -213,7 +217,11 @@ class FiguraView(EmpresaViewSetMixin, viewsets.ModelViewSet):
         Cliente.categorias_visibles, el catálogo se filtra a solo esas
         categorías (sin ninguna configurada, se ven todas). El cliente nunca
         se expone en la respuesta, solo se usa para ajustar precio y filtro."""
-        qs = Figura.objects.prefetch_related("imagenes", "categorias", "colores", "tipos").order_by("nombre")
+        es_gaming = Exists(Figura.categorias.through.objects.filter(
+            figura_id=OuterRef("pk"), categoriafigura__nombre__iexact=CATEGORIA_GAMING,
+        ))
+        qs = (Figura.objects.prefetch_related("imagenes", "categorias", "colores", "tipos")
+              .annotate(es_gaming=es_gaming).order_by("es_gaming", "nombre"))
 
         comision = None
         cliente_id = request.GET.get("cliente")
