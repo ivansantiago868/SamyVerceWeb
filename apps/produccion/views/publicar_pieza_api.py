@@ -1,6 +1,6 @@
 """
 views/publicar_pieza_api.py
-POST /api/v1/importar/pieza-local/   (JWT, multipart)
+POST /api/v1/importar/pieza-local/   (JWT o X-Pieza-Local-Key, multipart)
 
 Publica en el catálogo una pieza diseñada en local con /pieza-nueva.
 
@@ -17,7 +17,9 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.authentication import JWTAuthentication
 
+from apps.produccion.authentication import LlavePiezaLocalAuthentication
 from apps.produccion.controllers.cotizador_controller import CotizadorController
 from apps.produccion.services.importador_modelo import OpcionesCotizacion
 from apps.produccion.services.publicar_pieza import PiezaLocal, publicar_pieza_local
@@ -40,6 +42,7 @@ class PublicarPiezaLocalSerializer(serializers.Serializer):
 
 
 class PublicarPiezaLocalView(APIView):
+    authentication_classes = [LlavePiezaLocalAuthentication, JWTAuthentication]
     permission_classes = [IsAuthenticated]
     parser_classes = [MultiPartParser]
 

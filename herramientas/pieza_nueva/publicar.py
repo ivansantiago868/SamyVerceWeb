@@ -28,6 +28,8 @@ BASE = os.environ.get("SAMYVERCE_URL", "https://samyverce.com")
 URL_TOKEN = f"{BASE}/api/auth/token/"
 URL_PUBLICAR = f"{BASE}/api/v1/importar/pieza-local/"
 SERVICIO_LLAVERO = "samyverce.com"
+SERVICIO_LLAVE_API = "samyverce.com-pieza-local"   # llave X-Pieza-Local-Key (cuenta "llave")
+CUENTA_LLAVE_API = "llave"
 TIMEOUT_SEGUNDOS = 120
 CAMPOS_FICHA = ("nombre", "gramos", "horas", "imagenes", "archivo_3mf")
 
@@ -56,6 +58,26 @@ def clave_del_llavero(usuario: str) -> str:
             f"  security add-generic-password -s {SERVICIO_LLAVERO} -a {usuario} -w"
         )
     return resultado.stdout.rstrip("\n")
+
+
+def llave_api_del_llavero() -> str | None:
+    """Llave del endpoint de publicación, si está guardada. Nunca se imprime."""
+    resultado = subprocess.run(
+        ["security", "find-generic-password", "-s", SERVICIO_LLAVE_API, "-a", CUENTA_LLAVE_API, "-w"],
+        capture_output=True, text=True,
+    )
+    llave = resultado.stdout.strip()
+    return llave if resultado.returncode == 0 and llave else None
+
+
+def encabezado_autenticacion(usuario: str | None) -> dict:
+    """Prefiere la llave de API; si no hay, inicia sesión con usuario y clave del llavero."""
+    llave = llave_api_del_llavero()
+    if llave:
+        return {"X-Pieza-Local-Key": llave}
+    if not usuario:
+        raise RuntimeError("No hay llave de API en el llavero; pasa --usuario para usar usuario y clave.")
+    return {"Authorization": f"Bearer {obtener_token(usuario, clave_del_llavero(usuario))}"}
 
 
 def obtener_token(usuario: str, clave: str) -> str:
@@ -103,18 +125,18 @@ def campos_de_ficha(ficha: dict, insumo_id: int | None, impresora_id: int | None
     return campos
 
 
-def publicar(carpeta: Path, *, usuario: str, insumo_id: int | None, impresora_id: int | None) -> dict:
+def publicar(carpeta: Path, *, usuario: str | None, insumo_id: int | None, impresora_id: int | None) -> dict:
     destino = carpeta / "entrega" / "publicado.json"
     if destino.exists():
         raise RuntimeError(f"Ya se publicó: {destino.read_text()}")
     ficha = leer_ficha(carpeta)
-    token = obtener_token(usuario, clave_del_llavero(usuario))
+    autenticacion = encabezado_autenticacion(usuario)
 
     archivos = [("imagenes", carpeta / p) for p in ficha["imagenes"]]
     archivos.append(("archivo_3mf", carpeta / ficha["archivo_3mf"]))
     cuerpo, tipo = armar_multipart(campos_de_ficha(ficha, insumo_id, impresora_id), archivos)
     peticion = urllib.request.Request(URL_PUBLICAR, data=cuerpo, method="POST", headers={
-        "Content-Type": tipo, "Authorization": f"Bearer {token}",
+        "Content-Type": tipo, **autenticacion,
     })
     try:
         with urllib.request.urlopen(peticion, timeout=TIMEOUT_SEGUNDOS) as respuesta:
@@ -138,9 +160,6 @@ def main() -> int:
 
     if not args.si_publicar:
         print("Falta --si-publicar: solo se publica después del GO #2.", file=sys.stderr)
-        return 2
-    if not args.usuario:
-        print("Falta --usuario (o la variable SAMYVERCE_USUARIO).", file=sys.stderr)
         return 2
     try:
         publicado = publicar(args.carpeta.expanduser().resolve(), usuario=args.usuario,

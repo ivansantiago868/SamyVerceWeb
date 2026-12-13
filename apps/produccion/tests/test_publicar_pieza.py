@@ -131,3 +131,47 @@ class PublicarDesdeScriptLocalTest(TestCase):
         figura = Figura.objects.get(pk=resp.data["figura_id"])
         self.assertEqual(figura.imagenes.count(), 1)
         self.assertEqual(figura.archivos_3mf.count(), 1)
+
+
+LLAVE_TEST = "k" * 48
+
+
+@override_settings(MEDIA_ROOT=MEDIA_TEMPORAL, PIEZA_LOCAL_API_KEY=LLAVE_TEST, PIEZA_LOCAL_USUARIO="maker")
+class LlavePiezaLocalTest(TestCase):
+    """Publicar con X-Pieza-Local-Key en vez de JWT."""
+
+    def setUp(self):
+        VariablesFijas.objects.create(pk=1, valor_hora_trabajo=0, costo_empaque=0)
+        User.objects.create_superuser("maker", "maker@example.com", "clave-test-123")
+
+    def publicar(self, **encabezados):
+        datos = {"nombre": "Portacartas", "gramos": 10.0, "horas": 1.0,
+                 "imagenes": [png()], "archivo_3mf": archivo_3mf()}
+        return APIClient().post(URL, datos, format="multipart", **encabezados)
+
+    def test_llave_correcta_publica_como_el_usuario_configurado(self):
+        resp = self.publicar(HTTP_X_PIEZA_LOCAL_KEY=LLAVE_TEST)
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertTrue(Figura.objects.filter(pk=resp.json()["figura_id"]).exists())
+
+    def test_llave_incorrecta_responde_401(self):
+        resp = self.publicar(HTTP_X_PIEZA_LOCAL_KEY="x" * 48)
+        self.assertEqual(resp.status_code, 401)
+        self.assertFalse(Figura.objects.exists())
+
+    def test_sin_llave_ni_token_responde_401(self):
+        self.assertEqual(self.publicar().status_code, 401)
+
+    @override_settings(PIEZA_LOCAL_API_KEY="")
+    def test_servidor_sin_llave_configurada_rechaza(self):
+        resp = self.publicar(HTTP_X_PIEZA_LOCAL_KEY=LLAVE_TEST)
+        self.assertEqual(resp.status_code, 401)
+
+    @override_settings(PIEZA_LOCAL_USUARIO="no-existe")
+    def test_usuario_configurado_inexistente_rechaza(self):
+        resp = self.publicar(HTTP_X_PIEZA_LOCAL_KEY=LLAVE_TEST)
+        self.assertEqual(resp.status_code, 401)
+
+    def test_llave_no_sirve_en_otros_endpoints(self):
+        resp = APIClient().get("/api/v1/figuras/", HTTP_X_PIEZA_LOCAL_KEY=LLAVE_TEST)
+        self.assertIn(resp.status_code, (401, 403))

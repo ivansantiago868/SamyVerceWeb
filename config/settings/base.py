@@ -110,6 +110,10 @@ REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
 
+# Llave para publicar piezas desde el Mac del taller (/pieza-nueva). Vacía = apagada.
+PIEZA_LOCAL_API_KEY = env("PIEZA_LOCAL_API_KEY", default="")
+PIEZA_LOCAL_USUARIO = env("PIEZA_LOCAL_USUARIO", default="maker")
+
 SPECTACULAR_SETTINGS = {
     "TITLE": "SamyVerce API",
     "DESCRIPTION": (
