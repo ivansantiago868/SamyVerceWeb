@@ -45,3 +45,15 @@ Si Bambu Studio se actualiza y el laminado falla, hay que regenerarlos.
 ```bash
 python3 -m unittest discover -s herramientas/pieza_nueva/tests -t herramientas/pieza_nueva/tests
 ```
+
+## Otras herramientas (fase 2)
+
+```bash
+# ¿Se puede imprimir? Sólido cerrado y cabe en la A1 (256 mm). Deja verificacion.json.
+/Applications/Blender.app/Contents/MacOS/Blender -b --python verificar_modelo.py -- --salida ./diseno pieza.stl
+
+# Fotogramas de un video de referencia (sin ffmpeg).
+/Applications/Blender.app/Contents/MacOS/Blender -b --python extraer_fotogramas.py -- video.mp4 --salida ./fotogramas --cantidad 8
+```
+
+El flujo completo lo lleva la habilidad `/pieza-nueva` (`.claude/skills/pieza-nueva/SKILL.md`).
