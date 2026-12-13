@@ -27,3 +27,6 @@ Dockerfile
 docker-compose.yml
 .dockerignore
 .github/
+
+# Herramientas locales (Blender / Bambu Studio), no van al servidor
+herramientas/
