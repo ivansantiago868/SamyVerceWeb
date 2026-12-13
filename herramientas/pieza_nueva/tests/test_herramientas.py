@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from cotizar import Cotizacion, Entrada, leer_entrada, pesos, tabla_cliente, tabla_interna  # noqa: E402
 from laminar import horas_legibles, nombre_archivo, resumir_resultado  # noqa: E402
+from publicar import campos_de_ficha, leer_ficha, publicar  # noqa: E402
 from paleta import PLA_BASIC, hex_a_rgb_lineal, parsear_pieza, resolver_color  # noqa: E402
 
 
@@ -109,6 +110,39 @@ class TestCotizar(unittest.TestCase):
             ruta.write_text(json.dumps({"nombre": "Pieza"}))
             with self.assertRaises(ValueError):
                 leer_entrada(str(ruta))
+
+
+class TestPublicar(unittest.TestCase):
+    def _carpeta(self, tmp: str, ficha: dict) -> Path:
+        carpeta = Path(tmp)
+        (carpeta / "entrega").mkdir()
+        (carpeta / "entrega" / "ficha.json").write_text(json.dumps(ficha))
+        return carpeta
+
+    def test_ficha_incompleta(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "horas"):
+                leer_ficha(self._carpeta(tmp, {"nombre": "X", "gramos": 1, "imagenes": ["a.png"],
+                                               "archivo_3mf": "a.3mf"}))
+
+    def test_ficha_con_archivos_inexistentes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(FileNotFoundError):
+                leer_ficha(self._carpeta(tmp, {"nombre": "X", "gramos": 1, "horas": 1,
+                                               "imagenes": ["a.png"], "archivo_3mf": "a.3mf"}))
+
+    def test_no_publica_dos_veces(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            carpeta = self._carpeta(tmp, {})
+            (carpeta / "entrega" / "publicado.json").write_text('{"figura_id": 7}')
+            with self.assertRaisesRegex(RuntimeError, "Ya se publicó"):
+                publicar(carpeta, usuario="x", insumo_id=None, impresora_id=None)
+
+    def test_campos_opcionales(self):
+        campos = campos_de_ficha({"nombre": "X", "gramos": 2, "horas": 1}, 5, None)
+        self.assertEqual(campos["insumo_id"], 5)
+        self.assertNotIn("impresora_id", campos)
+        self.assertEqual(campos["tiempo_postproceso_horas"], 0)
 
 
 if __name__ == "__main__":

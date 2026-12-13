@@ -124,8 +124,10 @@ Escribe `entrega/ficha.json` (lo usa la publicación):
   "medidas_mm": [108.3, 108.8, 40.0],
   "imagenes": ["entrega/<Nombre>_tres_cuartos.png", "entrega/<Nombre>_frente.png", "entrega/<Nombre>_lateral.png"],
   "archivo_3mf": "laminado/<slug>_A1.3mf",
-  "tiempo_impresion": "1h21m",
-  "gramos": 61.0
+  "horas": 1.355,
+  "gramos": 61.0,
+  "postproceso_horas": 0,
+  "empaques": 0
 }
 ```
 
@@ -134,6 +136,24 @@ Envía al usuario el render principal y muestra las dos tablas de `cotizacion.md
 
 ## 7. Publicación (después del GO #2)
 
-La publicación automática es la fase 3 y todavía no existe. Hasta que exista, avisa que la
-pieza quedó lista en `entrega/` con su `ficha.json` y que hay que subirla desde el admin.
-No publiques por otra vía ni con credenciales del usuario.
+Solo con un GO #2 explícito del usuario:
+
+```bash
+python3 $H/publicar.py ~/SamyVerce_piezas/<slug> --usuario <usuario> --si-publicar
+```
+
+Usa `--insumo-id` / `--impresora-id` si el usuario indica el rollo o la impresora del
+inventario (el precio final se recalcula en el servidor con esos costos). El script sube
+los renders y el 3MF, crea la figura y deja `entrega/publicado.json`; si ese archivo ya
+existe, no publica de nuevo.
+
+La clave vive en el llavero de macOS. Si el script dice que no la encuentra, pídele al usuario
+que corra él mismo (la escribe cuando se la pida, nunca en el chat):
+
+```bash
+security add-generic-password -s samyverce.com -a <usuario> -w
+```
+
+Después revisa que la figura aparezca en `https://samyverce.com/api/v1/figuras/publico/`
+y dile al usuario el número de figura y el precio publicado. La figura queda visible en el
+catálogo de inmediato.

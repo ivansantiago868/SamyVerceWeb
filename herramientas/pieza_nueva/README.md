@@ -57,3 +57,13 @@ python3 -m unittest discover -s herramientas/pieza_nueva/tests -t herramientas/p
 ```
 
 El flujo completo lo lleva la habilidad `/pieza-nueva` (`.claude/skills/pieza-nueva/SKILL.md`).
+
+## Publicar (fase 3, solo después del GO #2)
+
+```bash
+python3 publicar.py ~/SamyVerce_piezas/<slug> --usuario <usuario> --si-publicar
+```
+
+Sube `entrega/ficha.json`, los renders y el 3MF a `POST /api/v1/importar/pieza-local/`
+(JWT) y deja `entrega/publicado.json`. La clave se guarda una vez en el llavero de macOS:
+`security add-generic-password -s samyverce.com -a <usuario> -w`.

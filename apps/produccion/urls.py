@@ -25,6 +25,7 @@ from apps.produccion.views import (
     ClienteLoginView, ClienteLogoutView, ClienteMeView, ClienteMisPedidosView,
 )
 from apps.produccion.views.importar_makerworld_api import ImportarMakerWorldView
+from apps.produccion.views.publicar_pieza_api import PublicarPiezaLocalView
 
 # ── CRUD automático vía Router ────────────────────────────────────
 router = DefaultRouter()
@@ -75,6 +76,7 @@ cliente_portal_urls = [
 # Prefijo propio (no "figuras/...") para no chocar con figuras/<pk>/ del router.
 importar_urls = [
     path("importar/makerworld/", ImportarMakerWorldView.as_view(), name="importar-makerworld"),
+    path("importar/pieza-local/", PublicarPiezaLocalView.as_view(), name="importar-pieza-local"),
 ]
 
 urlpatterns = router.urls + cotizador_urls + importar_urls + diseno3d_urls + carrito_urls + cliente_portal_urls
