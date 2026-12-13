@@ -105,7 +105,7 @@ def nombre_archivo(nombre: str) -> str:
 
 
 def laminar(piezas: list[tuple[str, str]], *, nombre: str, salida: Path,
-            soportes: bool = False) -> ResumenLaminado:
+            soportes: bool = False, ensamblar: bool = False) -> ResumenLaminado:
     faltantes = [r for r, _ in piezas if not Path(r).is_file()]
     if faltantes:
         raise FileNotFoundError(f"No existen: {', '.join(faltantes)}")
@@ -128,6 +128,7 @@ def laminar(piezas: list[tuple[str, str]], *, nombre: str, salida: Path,
         "--load-settings", f"{maquina};{proceso}",
         "--load-filaments", ";".join(str(f) for f in filamentos),
         "--load-filament-ids", ids,
+        *(["--assemble"] if ensamblar else []),
         "--arrange", "1", "--orient", "0",
         "--slice", "0",
         # Bambu exige solo el nombre: lo guarda dentro de --outputdir (una ruta absoluta falla).
@@ -154,11 +155,14 @@ def main() -> int:
     parser.add_argument("--nombre", required=True, help="Nombre de la pieza para el resumen")
     parser.add_argument("--salida", type=Path, required=True, help="Carpeta de salida")
     parser.add_argument("--soportes", action="store_true", help="Activa soportes tree(auto)")
+    parser.add_argument("--ensamblar", action="store_true",
+                        help="Une las piezas en un solo objeto multicolor, respetando sus posiciones")
     args = parser.parse_args()
 
     try:
         resumen = laminar([parsear_pieza(p) for p in args.piezas],
-                          nombre=args.nombre, salida=args.salida, soportes=args.soportes)
+                          nombre=args.nombre, salida=args.salida, soportes=args.soportes,
+                          ensamblar=args.ensamblar)
     except (FileNotFoundError, ValueError, RuntimeError, subprocess.TimeoutExpired) as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1

@@ -120,7 +120,7 @@ def _estudio(escena: bpy.types.Scene, radio: float) -> None:
     piso.data.materials.append(_material(COLOR_PISO))
     piso.is_shadow_catcher = True
 
-    for nombre, rot, energia in (("clave", (50, 0, -35), 4.0), ("relleno", (60, 0, 140), 1.5)):
+    for nombre, rot, energia in (("clave", (50, 0, -35), 2.2), ("relleno", (60, 0, 140), 0.7)):
         luz = bpy.data.lights.new(nombre, "SUN")
         luz.energy = energia
         luz.angle = math.radians(8)
