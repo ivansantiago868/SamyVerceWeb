@@ -9,9 +9,16 @@ Campos: nombre, descripcion, categoria, gramos, horas, tiempo_postproceso_horas,
 
 Respuestas: 201 creada · 400 datos inválidos · 401 sin sesión · 403 sin permiso
             · 424 sin Variables Fijas.
+
+PUT /api/v1/importar/pieza-local/<figura_id>/3mf/   (JWT o X-Pieza-Local-Key, multipart)
+
+Reemplaza los 3MF de una figura ya publicada por uno nuevo (campo archivo_3mf).
+Respuestas: 200 reemplazado · 400 no es 3MF · 401 · 403 · 404 figura inexistente.
 """
 from __future__ import annotations
 
+from django.db import transaction
+from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import IsAuthenticated
@@ -21,7 +28,8 @@ from rest_framework_simplejwt.authentication import JWTAuthentication
 
 from apps.produccion.authentication import LlavePiezaLocalAuthentication
 from apps.produccion.controllers.cotizador_controller import CotizadorController
-from apps.produccion.services.importador_modelo import OpcionesCotizacion
+from apps.produccion.models import Figura
+from apps.produccion.services.importador_modelo import OpcionesCotizacion, guardar_archivo_3mf
 from apps.produccion.services.publicar_pieza import PiezaLocal, publicar_pieza_local
 
 MAX_IMAGENES = 10
@@ -83,3 +91,29 @@ class PublicarPiezaLocalView(APIView):
             "costo_total": cotizacion.costo_total_real,
             "precio_venta": cotizacion.precio_venta_sugerido,
         }, status=status.HTTP_201_CREATED)
+
+
+class ReemplazarArchivo3MFView(APIView):
+    authentication_classes = [LlavePiezaLocalAuthentication, JWTAuthentication]
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser]
+
+    def put(self, request, figura_id: int):
+        if not request.user.has_perm("produccion.change_figura"):
+            return Response({"error": "No tienes permiso para cambiar figuras."},
+                            status=status.HTTP_403_FORBIDDEN)
+        figura = get_object_or_404(Figura, pk=figura_id)
+        archivo = request.FILES.get("archivo_3mf")
+        if archivo is None:
+            return Response({"archivo_3mf": ["Falta el archivo."]}, status=status.HTTP_400_BAD_REQUEST)
+
+        anteriores = list(figura.archivos_3mf.all())
+        try:
+            with transaction.atomic():
+                nuevo = guardar_archivo_3mf(figura, archivo.read(), archivo.name)
+                for viejo in anteriores:
+                    viejo.delete()
+        except ValueError as exc:
+            return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"figura_id": figura.pk, "archivo_3mf_id": nuevo.pk, "nombre": nuevo.nombre,
+                         "reemplazados": len(anteriores)})

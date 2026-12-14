@@ -175,3 +175,52 @@ class LlavePiezaLocalTest(TestCase):
     def test_llave_no_sirve_en_otros_endpoints(self):
         resp = APIClient().get("/api/v1/figuras/", HTTP_X_PIEZA_LOCAL_KEY=LLAVE_TEST)
         self.assertIn(resp.status_code, (401, 403))
+
+
+def url_3mf(figura_id: int) -> str:
+    return f"/api/v1/importar/pieza-local/{figura_id}/3mf/"
+
+
+@override_settings(MEDIA_ROOT=MEDIA_TEMPORAL, PIEZA_LOCAL_API_KEY=LLAVE_TEST, PIEZA_LOCAL_USUARIO="maker")
+class ReemplazarArchivo3MFTest(TestCase):
+    """Cambiar el 3MF de una figura ya publicada, por ejemplo por un kit de varias placas."""
+
+    def setUp(self):
+        VariablesFijas.objects.create(pk=1, valor_hora_trabajo=0, costo_empaque=0)
+        User.objects.create_superuser("maker", "maker@example.com", "clave-test-123")
+        datos = {"nombre": "Portacartas", "gramos": 10.0, "horas": 1.0,
+                 "imagenes": [png()], "archivo_3mf": archivo_3mf()}
+        resp = APIClient().post(URL, datos, format="multipart", HTTP_X_PIEZA_LOCAL_KEY=LLAVE_TEST)
+        self.figura = Figura.objects.get(pk=resp.json()["figura_id"])
+
+    def reemplazar(self, figura_id=None, contenido=ZIP_3MF, **encabezados):
+        archivo = SimpleUploadedFile("kit_A1.3mf", contenido, content_type="application/octet-stream")
+        return APIClient().put(url_3mf(figura_id or self.figura.pk), {"archivo_3mf": archivo},
+                               format="multipart", **encabezados)
+
+    def test_reemplaza_el_3mf_anterior_por_el_nuevo(self):
+        resp = self.reemplazar(HTTP_X_PIEZA_LOCAL_KEY=LLAVE_TEST)
+
+        self.assertEqual(resp.status_code, 200, resp.content)
+        archivos = list(self.figura.archivos_3mf.all())
+        self.assertEqual([a.nombre for a in archivos], ["kit_A1.3mf"])
+
+    def test_sin_llave_responde_401_y_no_cambia_nada(self):
+        resp = self.reemplazar()
+        self.assertEqual(resp.status_code, 401)
+        self.assertEqual(list(self.figura.archivos_3mf.values_list("nombre", flat=True)), ["elevador_A1.3mf"])
+
+    def test_rechaza_archivo_que_no_es_3mf_y_conserva_el_anterior(self):
+        resp = self.reemplazar(contenido=b"no soy un zip", HTTP_X_PIEZA_LOCAL_KEY=LLAVE_TEST)
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(list(self.figura.archivos_3mf.values_list("nombre", flat=True)), ["elevador_A1.3mf"])
+
+    def test_figura_inexistente_responde_404(self):
+        resp = self.reemplazar(figura_id=99999, HTTP_X_PIEZA_LOCAL_KEY=LLAVE_TEST)
+        self.assertEqual(resp.status_code, 404)
+
+    def test_requiere_permiso_para_cambiar_figuras(self):
+        User.objects.create_user("vendedor", "v@example.com", "clave-test-123")
+        with override_settings(PIEZA_LOCAL_USUARIO="vendedor"):
+            resp = self.reemplazar(HTTP_X_PIEZA_LOCAL_KEY=LLAVE_TEST)
+        self.assertEqual(resp.status_code, 403)
