@@ -9,6 +9,7 @@ from django.contrib import admin
 from django.utils.html import format_html
 
 from apps.produccion.models import InventarioPieza, PiezaImagen, Venta
+from config.google_drive_storage import es_id_drive, url_descarga_archivo
 
 # ── Grupos de plataforma ──────────────────────────────────────
 GRUPOS_PLATAFORMA = {"Super Admin Plataforma"}
@@ -84,6 +85,24 @@ class EmpresaMixin:
 # ══════════════════════════════════════════════════════════════
 class DragDropFileWidget(forms.ClearableFileInput):
     template_name = "admin/widgets/drag_drop_file.html"
+
+    def get_context(self, name, value, attrs):
+        context = super().get_context(name, value, attrs)
+        archivo = context["widget"]["value"]
+        if not archivo:
+            return context
+        return {**context, "widget": {
+            **context["widget"],
+            "descarga_url": url_descarga_archivo(archivo),
+            "etiqueta": self._etiqueta(archivo),
+        }}
+
+    @staticmethod
+    def _etiqueta(archivo) -> str:
+        """Un ID de Drive no le dice nada al usuario: se usa el nombre del registro."""
+        if not es_id_drive(archivo.name):
+            return archivo.name
+        return getattr(archivo.instance, "nombre", "") or "Descargar 3MF"
 
     class Media:
         css = {"all": ("admin/css/drag_drop_file.css",)}

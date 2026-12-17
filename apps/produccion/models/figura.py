@@ -7,7 +7,7 @@ from .empresa import Empresa
 from .inventario_pieza import InventarioPieza
 from .insumo import Insumo
 from .upload_paths import upload_figura_imagen, upload_figura_procesada, upload_figura_color, upload_figura_tipo
-from config.google_drive_storage import borrar_archivo_drive as _borrar_campo_drive
+from config.google_drive_storage import borrar_archivo_drive as _borrar_campo_drive, url_descarga_archivo
 
 
 class CategoriaFigura(models.Model):
@@ -169,15 +169,7 @@ class FiguraArchivo3MF(models.Model):
 
     @property
     def descarga_url(self):
-        if not self.archivo:
-            return None
-        name = self.archivo.name
-        # IDs de Drive no tienen "/" ni "."; con ese ID, .url() usa el dominio
-        # de miniaturas de imágenes (lh3.googleusercontent.com), que no sirve
-        # bien archivos binarios como .3mf. Se arma el link de descarga directa.
-        if name and "/" not in name and "." not in name:
-            return f"https://drive.google.com/uc?export=download&id={name}"
-        return self.archivo.url
+        return url_descarga_archivo(self.archivo)
 
     def save(self, *args, **kwargs):
         if not self.pk and self.figura_id is not None:

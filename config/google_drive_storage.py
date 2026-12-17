@@ -13,6 +13,25 @@ from googleapiclient.errors import HttpError
 SCOPES = ["https://www.googleapis.com/auth/drive"]
 
 
+def es_id_drive(nombre: str | None) -> bool:
+    """Los IDs de Drive no tienen "/" ni "."; las rutas locales sí."""
+    return bool(nombre) and "/" not in nombre and "." not in nombre
+
+
+def url_descarga_archivo(archivo) -> str | None:
+    """
+    Enlace de descarga de un FieldFile que no es imagen (ej. .3mf).
+    `.url` apunta al dominio de miniaturas (lh3.googleusercontent.com), que
+    responde 404 para archivos binarios: con un ID de Drive se arma el enlace
+    de descarga directa.
+    """
+    if not archivo:
+        return None
+    if es_id_drive(archivo.name):
+        return f"https://drive.google.com/uc?export=download&id={archivo.name}"
+    return archivo.url
+
+
 def borrar_archivo_drive(field):
     """
     Elimina de Drive el archivo referenciado por un FieldFile (imagen,
@@ -20,7 +39,7 @@ def borrar_archivo_drive(field):
     (los IDs de Drive no tienen "/" ni "."; rutas locales pre-migración sí,
     y no queremos intentar borrarlas como si fueran IDs).
     """
-    if field and field.name and "/" not in field.name and "." not in field.name:
+    if field and es_id_drive(field.name):
         try:
             field.storage.delete(field.name)
         except Exception:
