@@ -10,7 +10,7 @@ from django.shortcuts import get_object_or_404, redirect
 from django.urls import path, reverse
 from django.utils.html import format_html, format_html_join, mark_safe
 from django.forms.models import BaseInlineFormSet
-from apps.produccion.models import CategoriaFigura, EtiquetaFigura, Figura, FiguraImagen, FiguraPieza, FiguraPiezaMaterial, FiguraArchivo3MF, FiguraColor, FiguraTipo
+from apps.produccion.models import CategoriaFigura, EtiquetaFigura, Figura, FiguraImagen, FiguraPieza, FiguraPiezaMaterial, FiguraArchivo3MF, FiguraColor, FiguraTipo, InventarioPieza
 from apps.produccion.admin.mixins import EmpresaMixin, DragDropImageWidget, DragDropFileWidget
 
 
@@ -202,14 +202,55 @@ class FiguraTipoInline(admin.TabularInline):
         return format_html('<span style="color:#aaa;font-size:11px">—</span>')
 
 
+class FiguraPiezaInlineForm(forms.ModelForm):
+    """Permite corregir el nombre de la pieza sin salir de la figura."""
+    puede_renombrar = False  # lo fija FiguraPiezaInline.get_formset según los permisos
+
+    nombre_pieza = forms.CharField(
+        required=False, max_length=255, label="Nombre de la pieza",
+        widget=forms.TextInput(attrs={"style": "width:260px"}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        campo = self.fields["nombre_pieza"]
+        if self.instance.pk:
+            self.initial = {**self.initial, "nombre_pieza": self.instance.pieza.nombre}
+            campo.disabled = not self.puede_renombrar
+            return
+        campo.disabled = True
+        campo.widget.attrs["placeholder"] = "Guarda la pieza para editar su nombre"
+
+    def clean(self):
+        datos = super().clean()
+        if self._cambio_solo_el_nombre() and not datos.get("nombre_pieza"):
+            self.add_error("nombre_pieza", "El nombre de la pieza no puede quedar vacío.")
+        return datos
+
+    def _cambio_solo_el_nombre(self) -> bool:
+        """Si en la misma fila se eligió otra pieza, el nombre escrito era de la anterior."""
+        return "nombre_pieza" in self.changed_data and "pieza" not in self.changed_data
+
+    @property
+    def nuevo_nombre_pieza(self) -> str | None:
+        return self.cleaned_data["nombre_pieza"] if self._cambio_solo_el_nombre() else None
+
+
 class FiguraPiezaInline(admin.TabularInline):
     model               = FiguraPieza
+    form                = FiguraPiezaInlineForm
     extra               = 1
     can_delete          = True
     verbose_name_plural = "Piezas de la figura  (marca ✓ Eliminar + Guardar para quitar una pieza)"
-    fields              = ("pieza", "cantidad", "gramos_display", "subtotal_costo_display", "subtotal_precio_display")
+    fields              = ("pieza", "nombre_pieza", "cantidad", "gramos_display", "subtotal_costo_display", "subtotal_precio_display")
     readonly_fields     = ("gramos_display", "subtotal_costo_display", "subtotal_precio_display")
     autocomplete_fields = ["pieza"]
+
+    def get_formset(self, request, obj=None, **kwargs):
+        formset = super().get_formset(request, obj, **kwargs)
+        # formset.form es una clase nueva por petición: no comparte estado entre usuarios.
+        formset.form.puede_renombrar = request.user.has_perm("produccion.change_inventariopieza")
+        return formset
 
     @admin.display(description="Gramos configurados")
     def gramos_display(self, obj):
@@ -483,9 +524,23 @@ class FiguraAdmin(EmpresaMixin, admin.ModelAdmin):
             procesar = f.cleaned_data.get("procesar_con_ia", True)
             obj._skip_ia = not procesar
             obj.save()
+            self._renombrar_pieza(request, f)
         formset.save_m2m()
         for obj in formset.deleted_objects:
             obj.delete()
+
+    def _renombrar_pieza(self, request, form) -> None:
+        nombre = getattr(form, "nuevo_nombre_pieza", None)
+        if not nombre:
+            return
+        # El queryset del admin de piezas ya limita a la empresa del usuario.
+        piezas = self.admin_site._registry[InventarioPieza].get_queryset(request)
+        pieza = piezas.filter(pk=form.instance.pieza_id).first()
+        if pieza is None:
+            messages.warning(request, "No se cambió el nombre: la pieza no es de tu empresa.")
+            return
+        pieza.nombre = nombre
+        pieza.save(update_fields=["nombre", "actualizado_en"])
 
     def change_view(self, request, object_id, form_url="", extra_context=None):
         extra_context = extra_context or {}
