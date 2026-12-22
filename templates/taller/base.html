@@ -16,7 +16,7 @@
     <a class="nav-marca" href="{% url 'taller:inicio' %}">Samy<span>Verce</span></a>
     <a class="nav-item {% if pestana == 'inicio' %}activa{% endif %}" href="{% url 'taller:inicio' %}"><i class="bi bi-house-door"></i><span>Taller</span></a>
     <a class="nav-item {% if pestana == 'pedidos' %}activa{% endif %}" href="{% url 'taller:pedidos' %}"><i class="bi bi-receipt"></i><span>Pedidos</span></a>
-    <a class="nav-item" href="{% url 'cotizador-ui' %}"><i class="bi bi-calculator"></i><span>Calculadora</span></a>
+    <a class="nav-item {% if pestana == 'calculadora' %}activa{% endif %}" href="{% url 'taller:calculadora' %}"><i class="bi bi-calculator"></i><span>Calculadora</span></a>
     <a class="nav-item {% if pestana == 'filamento' %}activa{% endif %}" href="{% url 'taller:filamento' %}"><i class="bi bi-circle-half"></i><span>Filamento</span></a>
     <a class="nav-item {% if pestana == 'mas' %}activa{% endif %}" href="{% url 'taller:mas' %}"><i class="bi bi-three-dots"></i><span>Más</span></a>
   </nav>
@@ -30,5 +30,6 @@
     {% block contenido %}{% endblock %}
   </main>
   <script src="{% static 'taller/taller.js' %}"></script>
+  {% block scripts %}{% endblock %}
 </body>
 </html>

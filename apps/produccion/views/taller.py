@@ -127,6 +127,17 @@ def _nombres_de_clientes(usuario) -> list[str]:
     return list(clientes.order_by("nombre").values_list("nombre", flat=True)[:MAX_CLIENTES_SUGERIDOS])
 
 
+def _form_desde_calculadora(request) -> NuevoPedidoForm | None:
+    """Con ?nuevo=1 el panel se abre con el precio que calculó la calculadora."""
+    if request.GET.get("nuevo") != "1" or not request.user.has_perm("produccion.add_pedido"):
+        return None
+    return NuevoPedidoForm(usuario=request.user, initial={
+        "precio_unidad": request.GET.get("precio", ""),
+        "cantidad": request.GET.get("cantidad", "1"),
+        "descripcion": request.GET.get("descripcion", ""),
+    })
+
+
 def _contexto_pedidos(request, form=None) -> dict:
     hoy = timezone.localdate()
     todos = reglas.pedidos_del_usuario(request.user)
@@ -179,7 +190,7 @@ def inicio(request):
 
 @requiere_permiso("view_pedido")
 def pedidos(request):
-    return render(request, "taller/pedidos.html", _contexto_pedidos(request))
+    return render(request, "taller/pedidos.html", _contexto_pedidos(request, _form_desde_calculadora(request)))
 
 
 @require_POST

@@ -1,0 +1,48 @@
+{% extends "taller/base.html" %}
+{% load static %}
+{% block titulo %}Calculadora{% endblock %}
+{% block contenido %}
+<header class="encabezado">
+  <div><h1>Calculadora</h1><p class="sub">¿Cuánto cobro por esta pieza?</p></div>
+  <button class="boton" type="reset" form="calculadora">Limpiar</button>
+</header>
+
+<div class="calculadora">
+  <form id="calculadora" class="caja calc-datos" data-url="{% url 'taller:precio' %}" novalidate>
+    <label class="boton calc-archivo" for="archivo-3mf"><i class="bi bi-file-earmark-arrow-up"></i> Traer de un 3MF laminado</label>
+    <input class="oculto" type="file" id="archivo-3mf" accept=".3mf">
+    <p class="calc-origen" id="calc-origen" role="status" hidden></p>
+    {% include "taller/_campo.html" with campo=form.gramos %}
+    <div class="dos">
+      {% include "taller/_campo.html" with campo=form.horas %}
+      {% include "taller/_campo.html" with campo=form.minutos %}
+    </div>
+    {% include "taller/_campo.html" with campo=form.piezas %}
+    <details class="mas-datos">
+      <summary>Más datos <small>(trabajo manual, empaque, impresora)</small></summary>
+      <div class="dos">
+        {% include "taller/_campo.html" with campo=form.trabajo_minutos %}
+        {% include "taller/_campo.html" with campo=form.empaques %}
+      </div>
+      <div class="calc-impresora">{% include "taller/_campo.html" with campo=form.impresora %}</div>
+    </details>
+  </form>
+
+  <section class="caja calc-resultado" aria-live="polite">
+    <span class="sub">Precio por pieza</span>
+    <strong class="calc-precio" id="calc-precio">$0</strong>
+    <p class="calc-mensaje" id="calc-mensaje">Escribe los gramos y el tiempo que marca tu laminador, o trae el 3MF.</p>
+    <div id="calc-detalle" hidden>
+      <p class="calc-ganas">Tú ganas <b id="calc-ganancia"></b> por pieza</p>
+      <p class="calc-total" id="calc-total"></p>
+      <dl class="calc-desglose" id="calc-desglose"></dl>
+      {% if puede_crear %}<a class="boton boton-principal boton-ancho" id="calc-pedido" data-url="{% url 'taller:pedidos' %}" href="{% url 'taller:pedidos' %}">Crear pedido con este precio</a>{% endif %}
+    </div>
+  </section>
+</div>
+<p class="nota">Los costos y la ganancia salen de tus <a href="{% url 'admin:produccion_variablesfijas_changelist' %}">Variables Fijas</a>. El archivo se lee en tu equipo; no se sube a ningún lado.</p>
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'taller/leer3mf.js' %}"></script>
+<script src="{% static 'taller/calculadora.js' %}"></script>
+{% endblock %}

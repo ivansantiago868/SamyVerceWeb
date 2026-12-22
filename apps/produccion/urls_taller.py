@@ -1,7 +1,7 @@
 """Rutas del panel del taller (/taller/)."""
 from django.urls import path
 
-from apps.produccion.views import taller
+from apps.produccion.views import taller, taller_calculadora
 
 app_name = "taller"
 
@@ -13,5 +13,7 @@ urlpatterns = [
     path("pedidos/<int:pk>/estado/",      taller.cambiar_estado, name="cambiar_estado"),
     path("pedidos/<int:pk>/abonar/",      taller.abonar,         name="abonar"),
     path("filamento/",                    taller.filamento,      name="filamento"),
+    path("calculadora/",                  taller_calculadora.calculadora, name="calculadora"),
+    path("calculadora/precio/",           taller_calculadora.precio,      name="precio"),
     path("mas/",                          taller.mas,            name="mas"),
 ]
