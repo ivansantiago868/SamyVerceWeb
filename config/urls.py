@@ -64,6 +64,7 @@ urlpatterns = [
     path("catalogo.pdf",     exportar_catalogo_pdf_publico,                            name="catalogo-pdf-publico"),
     path("feeds/meta.csv",   feed_meta_csv,                                            name="feed-meta"),
     path("catalogo.zip",     exportar_zip_precios_publico,                             name="catalogo-zip-publico"),
+    path("taller/",      include("apps.produccion.urls_taller")),
     path("cotizador/",   TemplateView.as_view(template_name="cotizador/index.html"),   name="cotizador-ui"),
     path("figuras/",     TemplateView.as_view(template_name="figuras/index.html"),     name="figuras-ui"),
     path("cotizador3d/", TemplateView.as_view(template_name="cotizador3d/index.html"), name="cotizador3d-ui"),

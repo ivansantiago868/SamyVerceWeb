@@ -1,0 +1,30 @@
+{% extends "taller/base.html" %}
+{% block titulo %}Filamento{% endblock %}
+{% block contenido %}
+<header class="encabezado">
+  <div>
+    <h1>Filamento</h1>
+    <p class="sub">{{ rollos|length }} rollo{{ rollos|length|pluralize }} con material{% if bajos %} · <strong class="texto-ambar">{{ bajos }} por acabarse</strong>{% endif %}</p>
+  </div>
+  <a class="boton" href="{% url 'admin:produccion_insumo_changelist' %}"><i class="bi bi-pencil"></i> Editar en el admin</a>
+</header>
+
+<section class="rollos">
+  {% for r in rollos %}
+  <article class="rollo {% if r.bajo %}rollo-bajo{% endif %}">
+    <span class="muestra muestra-grande" style="background:{{ r.color }}"></span>
+    <div class="rollo-info">
+      <div class="rollo-cabeza">
+        <strong>{{ r.producto }}</strong>
+        <span>{{ r.gramos }} g</span>
+      </div>
+      <div class="barra" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ r.porcentaje }}" aria-label="Queda {{ r.porcentaje }} %"><span style="width:{{ r.porcentaje }}%"></span></div>
+      <small>{{ r.tipo|default:"Sin tipo" }}{% if r.activo %} · <b>En uso</b>{% endif %}{% if r.bajo %} · <b class="texto-ambar">Se está acabando</b>{% endif %}</small>
+    </div>
+  </article>
+  {% empty %}
+  <p class="vacio">No hay rollos con material. Registra tus compras de filamento como gasto y aparecen aquí.</p>
+  {% endfor %}
+</section>
+<p class="nota">Un rollo se marca «por acabarse» cuando le quedan menos de {{ umbral }} g.</p>
+{% endblock %}

@@ -34,6 +34,8 @@ class Pedido(models.Model):
     realizados    = models.PositiveIntegerField(default=0)
     gr_pieza      = models.DecimalField(max_digits=8,  decimal_places=2, default=0, verbose_name="Gramos por pieza")
     precio_unidad = models.DecimalField(max_digits=12, decimal_places=2, default=0, verbose_name="Precio unitario (COP)")
+    abonado       = models.DecimalField(max_digits=14, decimal_places=2, default=0, verbose_name="Abonado (COP)",
+                                        help_text="Lo que el cliente ya pagó de este pedido.")
     fecha_entrega = models.DateField(null=True, blank=True)
     maquina       = models.ForeignKey(Impresora, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Máquina")
     estado        = models.CharField(max_length=20, choices=Estado.choices, default=Estado.PENDIENTE)
@@ -61,6 +63,11 @@ class Pedido(models.Model):
     @property
     def precio_total(self):
         return round(float(self.precio_unidad) * self.cantidad, 2)
+
+    @property
+    def saldo(self):
+        """Lo que falta cobrar; nunca negativo si el cliente pagó de más."""
+        return max(round(self.precio_total - float(self.abonado or 0), 2), 0)
 
     class Meta:
         ordering        = ["-creado_en"]

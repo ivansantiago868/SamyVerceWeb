@@ -1,0 +1,61 @@
+{% extends "taller/base.html" %}
+{% load taller_extras %}
+{% block titulo %}Tu taller{% endblock %}
+{% block contenido %}
+<header class="encabezado">
+  <div>
+    <h1>Hola{% if user.first_name %}, {{ user.first_name }}{% endif %}</h1>
+    <p class="sub">Así va tu taller hoy.</p>
+  </div>
+</header>
+
+<section class="resumen">
+  <a class="dato" href="{% url 'taller:pedidos' %}?ver=por_hacer"><span class="dato-num">{{ conteos.por_hacer }}</span><span class="dato-txt">Por hacer</span></a>
+  <a class="dato" href="{% url 'taller:pedidos' %}?ver=en_proceso"><span class="dato-num">{{ conteos.en_proceso }}</span><span class="dato-txt">En proceso</span></a>
+  <a class="dato" href="{% url 'taller:pedidos' %}?ver=listos"><span class="dato-num">{{ conteos.listos }}</span><span class="dato-txt">Listos para entregar</span></a>
+  <a class="dato dato-cobro" href="{% url 'taller:pedidos' %}"><span class="dato-num">{{ te_deben|pesos }}</span><span class="dato-txt">Te deben{% if pedidos_con_saldo %} en {{ pedidos_con_saldo }} pedido{{ pedidos_con_saldo|pluralize }}{% endif %}</span></a>
+</section>
+
+{% if vencidos or pronto %}
+<section class="alertas">
+  {% if vencidos %}<a class="alerta alerta-roja" href="{% url 'taller:pedidos' %}"><i class="bi bi-exclamation-octagon"></i> {{ vencidos }} entrega{{ vencidos|pluralize }} vencida{{ vencidos|pluralize }}</a>{% endif %}
+  {% if pronto %}<a class="alerta alerta-ambar" href="{% url 'taller:pedidos' %}"><i class="bi bi-clock"></i> {{ pronto }} entrega{{ pronto|pluralize }} para hoy o mañana</a>{% endif %}
+</section>
+{% endif %}
+
+<div class="dos-columnas">
+  <section class="caja">
+    <h2>Próximas entregas</h2>
+    {% for t in proximas %}
+      <a class="fila" href="{% url 'taller:pedidos' %}#pedido-{{ t.pedido.pk }}">
+        <span class="fila-principal">{{ t.pedido.cliente.nombre|default:"Sin cliente" }}
+          <small>{{ t.pedido.figura.nombre|default:t.pedido.descripcion|truncatechars:48 }}</small></span>
+        <span class="fecha {% if t.alerta %}fecha-{{ t.alerta }}{% endif %}">{{ t.pedido.fecha_entrega|date:"D j M" }}</span>
+      </a>
+    {% empty %}
+      <p class="vacio">No hay entregas con fecha. Ponle fecha a tus pedidos para verlas aquí.</p>
+    {% endfor %}
+  </section>
+
+  <section class="caja">
+    <h2>Filamento</h2>
+    {% if not puede_ver_filamento %}
+      <p class="vacio">No tienes permiso para ver el filamento.</p>
+    {% else %}
+      {% for r in rollos_bajos %}
+        <a class="fila" href="{% url 'taller:filamento' %}">
+          <span class="fila-principal"><span class="muestra" style="background:{{ r.color }}"></span>{{ r.producto }}</span>
+          <span class="etiqueta etiqueta-ambar">Quedan {{ r.gramos }} g</span>
+        </a>
+      {% empty %}
+        <p class="vacio"><i class="bi bi-check-circle"></i> Ningún rollo se está acabando.</p>
+      {% endfor %}
+    {% endif %}
+  </section>
+</div>
+
+<section class="caja caja-suave">
+  <h2><i class="bi bi-printer"></i> Impresoras en vivo</h2>
+  <p class="vacio">Pronto vas a ver aquí el avance, el tiempo restante y la cámara de cada impresora.</p>
+</section>
+{% endblock %}

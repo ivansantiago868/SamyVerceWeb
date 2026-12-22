@@ -1,0 +1,76 @@
+{% extends "taller/base.html" %}
+{% load taller_extras %}
+{% block titulo %}Pedidos{% endblock %}
+{% block contenido %}
+<header class="encabezado">
+  <div>
+    <h1>Pedidos</h1>
+    <p class="sub">Te deben <strong>{{ te_deben|pesos }}</strong>{% if pedidos_con_saldo %} en {{ pedidos_con_saldo }} pedido{{ pedidos_con_saldo|pluralize }}{% endif %}</p>
+  </div>
+  {% if puede_crear %}<button class="boton boton-principal" type="button" data-abrir-panel="panel-pedido"><i class="bi bi-plus-lg"></i> Nuevo pedido</button>{% endif %}
+</header>
+
+<form class="buscador" method="get" role="search">
+  {% if ver %}<input type="hidden" name="ver" value="{{ ver }}">{% endif %}
+  <i class="bi bi-search"></i>
+  <input type="search" name="q" value="{{ q }}" placeholder="Buscar por cliente, pieza o teléfono" aria-label="Buscar pedidos">
+</form>
+
+<nav class="filtros" aria-label="Filtrar pedidos">
+  <a class="filtro {% if not ver %}activo{% endif %}" href="?{% if q %}q={{ q|urlencode }}{% endif %}">Todos <b>{{ total_abiertos }}</b></a>
+  <a class="filtro {% if ver == 'por_hacer' %}activo{% endif %}" href="?ver=por_hacer{% if q %}&q={{ q|urlencode }}{% endif %}"><i class="punto punto-gris"></i>Por hacer <b>{{ conteos.por_hacer }}</b></a>
+  <a class="filtro {% if ver == 'en_proceso' %}activo{% endif %}" href="?ver=en_proceso{% if q %}&q={{ q|urlencode }}{% endif %}"><i class="punto punto-azul"></i>En proceso <b>{{ conteos.en_proceso }}</b></a>
+  <a class="filtro {% if ver == 'listos' %}activo{% endif %}" href="?ver=listos{% if q %}&q={{ q|urlencode }}{% endif %}"><i class="punto punto-verde"></i>Listos <b>{{ conteos.listos }}</b></a>
+  <a class="filtro {% if ver == 'entregados' %}activo{% endif %}" href="?ver=entregados{% if q %}&q={{ q|urlencode }}{% endif %}">Entregados <b>{{ total_entregados }}</b></a>
+</nav>
+
+{% if ver == "entregados" %}
+  <section class="columna columna-sola">
+    {% for t in entregados %}{% include "taller/_tarjeta.html" %}{% empty %}<p class="vacio">No hay pedidos entregados{% if q %} con «{{ q }}»{% endif %}.</p>{% endfor %}
+  </section>
+{% else %}
+  <div class="tablero">
+    {% for clave, columna in columnas.items %}
+    <section class="columna" aria-label="{{ columna.titulo }}">
+      <h2>{{ columna.titulo }} <span class="contador">{{ columna.pedidos|length }}</span></h2>
+      {% for t in columna.pedidos %}{% include "taller/_tarjeta.html" %}
+      {% empty %}<p class="vacio">{% if q %}Nada con «{{ q }}».{% elif clave == "por_hacer" and puede_crear %}Nada aquí. Anota el primero con «Nuevo pedido».{% else %}Nada aquí.{% endif %}</p>{% endfor %}
+    </section>
+    {% endfor %}
+  </div>
+{% endif %}
+
+{% if puede_crear %}
+<div class="velo" data-cerrar-panel {% if not abrir_panel %}hidden{% endif %}></div>
+<aside class="panel {% if abrir_panel %}abierto{% endif %}" id="panel-pedido" aria-labelledby="titulo-panel" {% if not abrir_panel %}hidden{% endif %}>
+  <header class="panel-cabeza">
+    <h2 id="titulo-panel">Nuevo pedido</h2>
+    <button class="boton-icono" type="button" data-cerrar-panel aria-label="Cerrar"><i class="bi bi-x-lg"></i></button>
+  </header>
+  <form method="post" action="{% url 'taller:nuevo_pedido' %}" class="formulario" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="aviso aviso-error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+    {% include "taller/_campo.html" with campo=form.cliente_nombre %}
+    <datalist id="clientes">{% for nombre in clientes %}<option value="{{ nombre }}">{% endfor %}</datalist>
+    {% include "taller/_campo.html" with campo=form.descripcion %}
+    {% include "taller/_campo.html" with campo=form.figura %}
+    <div class="dos">
+      {% include "taller/_campo.html" with campo=form.cantidad %}
+      {% include "taller/_campo.html" with campo=form.precio_unidad %}
+    </div>
+    <details class="mas-datos" {% if form.errors %}open{% endif %}>
+      <summary>Más datos <small>(entrega, teléfono, anticipo, prioridad)</small></summary>
+      <div class="dos">
+        {% include "taller/_campo.html" with campo=form.fecha_entrega %}
+        {% include "taller/_campo.html" with campo=form.prioridad %}
+      </div>
+      <div class="dos">
+        {% include "taller/_campo.html" with campo=form.telefono %}
+        {% include "taller/_campo.html" with campo=form.abonado %}
+      </div>
+    </details>
+    <button class="boton boton-principal boton-ancho" type="submit">Guardar pedido</button>
+  </form>
+</aside>
+{% endif %}
+{% endblock %}

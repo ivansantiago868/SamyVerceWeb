@@ -1,0 +1,49 @@
+{% load taller_extras %}
+{% with p=t.pedido %}
+<article class="tarjeta {% if t.alerta %}tarjeta-{{ t.alerta }}{% endif %}" id="pedido-{{ p.pk }}">
+  <div class="tarjeta-cabeza">
+    <strong>{{ p.cliente.nombre|default:"Sin cliente" }}</strong>
+    <span class="precio">{{ p.precio_total|pesos }}</span>
+  </div>
+  <p class="tarjeta-que">{% if p.figura %}{{ p.figura.nombre }}{% if p.color %} · {{ p.color.nombre }}{% endif %}{% if p.tipo %} · {{ p.tipo.nombre }}{% endif %}{% else %}{{ p.descripcion|truncatechars:90 }}{% endif %}</p>
+  <div class="tarjeta-datos">
+    <span><i class="bi bi-box"></i> {% if p.realizados %}{{ p.realizados }}/{% endif %}{{ p.cantidad }} pieza{{ p.cantidad|pluralize }}</span>
+    {% if p.fecha_entrega %}<span class="fecha {% if t.alerta %}fecha-{{ t.alerta }}{% endif %}"><i class="bi bi-calendar-event"></i> {% if t.alerta == "vencida" %}Venció {% endif %}{{ p.fecha_entrega|date:"D j M" }}</span>{% endif %}
+    {% if p.prioridad == "Alto" %}<span class="etiqueta etiqueta-roja">Urgente</span>{% endif %}
+  </div>
+  <div class="tarjeta-cobro">
+    {% if p.saldo > 0 %}<span class="etiqueta etiqueta-ambar">Debe {{ p.saldo|pesos }}</span>{% if p.abonado %}<small>ya dio {{ p.abonado|pesos }}</small>{% endif %}
+    {% elif p.precio_total > 0 %}<span class="etiqueta etiqueta-verde"><i class="bi bi-check"></i> Pagado</span>{% endif %}
+  </div>
+  <ol class="avance" aria-label="Avance: {{ p.estado }}">
+    {% for etapa in etapas %}<li class="{% if forloop.counter0 <= t.etapa %}hecha{% endif %}">{{ etapa }}</li>{% endfor %}
+  </ol>
+  <p class="estado-actual">{{ p.estado }}</p>
+  {% if puede_cambiar %}
+  <div class="tarjeta-acciones">
+    {% if t.siguiente %}
+    <form method="post" action="{% url 'taller:avanzar' p.pk %}">{% csrf_token %}
+      <input type="hidden" name="volver" value="{{ request.get_full_path }}#pedido-{{ p.pk }}">
+      <button class="boton boton-principal" type="submit">Pasar a {{ t.siguiente }} <i class="bi bi-arrow-right"></i></button>
+    </form>
+    {% endif %}
+    <details class="mas-acciones">
+      <summary>Más</summary>
+      <form method="post" action="{% url 'taller:cambiar_estado' p.pk %}" class="en-linea">{% csrf_token %}
+        <input type="hidden" name="volver" value="{{ request.get_full_path }}#pedido-{{ p.pk }}">
+        <label class="oculto" for="estado-{{ p.pk }}">Estado</label>
+        <select id="estado-{{ p.pk }}" name="estado">{% for valor, nombre in estados %}<option value="{{ valor }}" {% if valor == p.estado %}selected{% endif %}>{{ nombre }}</option>{% endfor %}</select>
+        <button class="boton" type="submit">Cambiar</button>
+      </form>
+      <form method="post" action="{% url 'taller:abonar' p.pk %}" class="en-linea">{% csrf_token %}
+        <input type="hidden" name="volver" value="{{ request.get_full_path }}#pedido-{{ p.pk }}">
+        <label class="oculto" for="abono-{{ p.pk }}">Abono</label>
+        <input id="abono-{{ p.pk }}" name="monto" inputmode="numeric" placeholder="Abono $" required>
+        <button class="boton" type="submit">Abonar</button>
+      </form>
+      <a class="enlace" href="{% url 'admin:produccion_pedido_change' p.pk %}">Editar todo en el admin</a>
+    </details>
+  </div>
+  {% endif %}
+</article>
+{% endwith %}

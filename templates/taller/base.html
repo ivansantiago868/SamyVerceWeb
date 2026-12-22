@@ -1,0 +1,34 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#FF6B35">
+  <title>{% block titulo %}Taller{% endblock %} · SamyVerce</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <link href="{% static 'taller/taller.css' %}" rel="stylesheet">
+</head>
+<body>
+  <nav class="nav" aria-label="Secciones del taller">
+    <a class="nav-marca" href="{% url 'taller:inicio' %}">Samy<span>Verce</span></a>
+    <a class="nav-item {% if pestana == 'inicio' %}activa{% endif %}" href="{% url 'taller:inicio' %}"><i class="bi bi-house-door"></i><span>Taller</span></a>
+    <a class="nav-item {% if pestana == 'pedidos' %}activa{% endif %}" href="{% url 'taller:pedidos' %}"><i class="bi bi-receipt"></i><span>Pedidos</span></a>
+    <a class="nav-item" href="{% url 'cotizador-ui' %}"><i class="bi bi-calculator"></i><span>Calculadora</span></a>
+    <a class="nav-item {% if pestana == 'filamento' %}activa{% endif %}" href="{% url 'taller:filamento' %}"><i class="bi bi-circle-half"></i><span>Filamento</span></a>
+    <a class="nav-item {% if pestana == 'mas' %}activa{% endif %}" href="{% url 'taller:mas' %}"><i class="bi bi-three-dots"></i><span>Más</span></a>
+  </nav>
+
+  <main class="contenido">
+    {% if messages %}
+      <div class="avisos" role="status">
+        {% for m in messages %}<div class="aviso aviso-{{ m.tags }}">{{ m }}</div>{% endfor %}
+      </div>
+    {% endif %}
+    {% block contenido %}{% endblock %}
+  </main>
+  <script src="{% static 'taller/taller.js' %}"></script>
+</body>
+</html>
