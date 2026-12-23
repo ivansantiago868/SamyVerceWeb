@@ -26,6 +26,7 @@ from apps.produccion.views import (
 )
 from apps.produccion.views.importar_makerworld_api import ImportarMakerWorldView
 from apps.produccion.views.publicar_pieza_api import PublicarPiezaLocalView, ReemplazarArchivo3MFView
+from apps.produccion.views.reporte_impresora_api import ReporteImpresoraView
 
 # ── CRUD automático vía Router ────────────────────────────────────
 router = DefaultRouter()
@@ -57,6 +58,12 @@ diseno3d_urls = [
     path("diseno3d/<int:pk>/", Diseno3DDetalleView.as_view(), name="diseno3d-detalle"),
 ]
 
+# ── Impresoras en vivo ────────────────────────────────────────────
+# Prefijo propio para no chocar con el detalle del router (impresoras/<pk>/).
+puente_urls = [
+    path("puente/impresoras/<int:pk>/", ReporteImpresoraView.as_view(), name="puente-impresora"),
+]
+
 # ── Carrito ───────────────────────────────────────────────────────
 carrito_urls = [
     path("carrito/checkout/", CarritoCheckoutView.as_view(), name="carrito-checkout"),
@@ -81,4 +88,4 @@ importar_urls = [
          name="importar-pieza-local-3mf"),
 ]
 
-urlpatterns = router.urls + cotizador_urls + importar_urls + diseno3d_urls + carrito_urls + cliente_portal_urls
+urlpatterns = router.urls + cotizador_urls + importar_urls + diseno3d_urls + carrito_urls + cliente_portal_urls + puente_urls

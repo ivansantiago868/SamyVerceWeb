@@ -69,6 +69,7 @@ h2 { font-size: 1rem; margin: 0 0 .75rem; }
 .alertas { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .alerta { padding: 9px 13px; border-radius: 10px; font-weight: 600; font-size: .88rem; text-decoration: none; }
 .alerta-roja { background: var(--rojo-suave); color: var(--rojo); }
+.alerta-verde { background: var(--verde-suave); color: var(--verde); }
 .alerta-ambar { background: var(--ambar-suave); color: var(--ambar); }
 .dos-columnas { display: grid; gap: 14px; margin-bottom: 14px; }
 @media (min-width: 900px) { .dos-columnas { grid-template-columns: 1fr 1fr; } }
@@ -202,3 +203,23 @@ h2 { font-size: 1rem; margin: 0 0 .75rem; }
 .punto-naranja { background: var(--marca); }
 .alerta-azul { background: #e8effd; color: #1d4ed8; }
 .solicitud-form input[type="date"] { width: 100%; padding: 10px 12px; border: 1px solid var(--borde); border-radius: 10px; background: #fff; font: inherit; }
+
+/* Impresoras en vivo */
+.impresoras { display: grid; gap: 14px; }
+@media (min-width: 700px) { .impresoras { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); } }
+.etiqueta-gris, .etiqueta-libre, .etiqueta-apagada { background: var(--fondo); color: var(--texto-2); }
+.etiqueta-preparando, .etiqueta-imprimiendo { background: #e8effd; color: var(--azul); }
+.etiqueta-pausada { background: var(--ambar-suave); color: var(--ambar); }
+.etiqueta-terminada { background: var(--verde-suave); color: var(--verde); }
+.etiqueta-fallida { background: var(--rojo-suave); color: var(--rojo); }
+.progreso { display: block; width: 100%; height: 10px; appearance: none; border: 0; border-radius: 999px; overflow: hidden; background: var(--borde); }
+.progreso::-webkit-progress-bar { background: var(--borde); }
+.progreso::-webkit-progress-value { background: var(--marca); }
+.progreso::-moz-progress-bar { background: var(--marca); }
+.impresora-avance { display: flex; flex-wrap: wrap; gap: 0 10px; margin: 6px 0 10px; font-size: .88rem; color: var(--texto-2); }
+.impresora-avance b { color: var(--texto); }
+.impresora-error { margin: 0 0 8px; color: var(--rojo); font-weight: 600; font-size: .88rem; }
+.ranuras { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; padding: 0; }
+.ranuras li { display: flex; align-items: center; gap: 6px; padding: 4px 9px; border: 1px solid var(--borde); border-radius: 999px; font-size: .78rem; }
+.ranuras .en-uso { border-color: var(--marca); font-weight: 700; }
+.caja-cabeza { display: flex; justify-content: space-between; align-items: baseline; }

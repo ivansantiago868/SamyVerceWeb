@@ -23,6 +23,7 @@ from django.views.decorators.http import require_POST
 from apps.produccion.models import Cliente, Figura, Pedido
 from apps.produccion.services import taller as reglas
 from apps.produccion.services.estado_pedido import cambiar_estado as cambiar_estado_pedido
+from apps.produccion.services.impresoras_en_vivo import tarjetas_de_impresoras
 from apps.produccion.templatetags.taller_extras import pesos
 
 Estado = Pedido.Estado
@@ -185,6 +186,8 @@ def inicio(request):
     te_deben, con_saldo = _cobros(todos)
     puede_ver_filamento = request.user.has_perm("produccion.view_insumo")
     rollos = reglas.insumos_del_usuario(request.user).filter(cantidad_final__gt=0) if puede_ver_filamento else []
+    puede_ver_impresoras = request.user.has_perm("produccion.view_impresora")
+    impresoras = tarjetas_de_impresoras(request.user) if puede_ver_impresoras else []
     return render(request, "taller/inicio.html", {
         "pestana": "inicio", "total_solicitudes": len(_solicitudes(todos)),
         "conteos": _conteos(abiertos),
@@ -194,6 +197,8 @@ def inicio(request):
         "te_deben": te_deben, "pedidos_con_saldo": con_saldo,
         "rollos_bajos": [reglas.resumen_rollo(r) for r in rollos if reglas.es_filamento_bajo(r.cantidad_final)],
         "puede_ver_filamento": puede_ver_filamento,
+        "puede_ver_impresoras": puede_ver_impresoras, "impresoras": impresoras,
+        "con_novedad": [t for t in impresoras if t.requiere_atencion],
     })
 
 

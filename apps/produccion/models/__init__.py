@@ -5,6 +5,7 @@
 from .empresa          import Empresa, MiEmpresa, PerfilUsuario
 from .cliente          import Cliente
 from .impresora        import Impresora
+from .estado_impresora import EstadoImpresora
 from .material         import TipoMaterial, Material
 from .insumo           import Insumo
 from .gasto            import Gasto
@@ -17,7 +18,7 @@ from .diseno3d         import Diseno3D
 
 __all__ = [
     "Empresa", "MiEmpresa", "PerfilUsuario",
-    "Cliente", "Impresora",
+    "Cliente", "Impresora", "EstadoImpresora",
     "TipoMaterial", "Material",
     "Insumo", "Gasto",
     "VariablesFijas", "InventarioPieza", "PiezaImagen",

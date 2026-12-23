@@ -1,0 +1,33 @@
+{% load taller_extras %}{% for t in impresoras %}
+<article class="tarjeta impresora">
+  <div class="tarjeta-cabeza">
+    <strong>{{ t.impresora.nombre }}</strong>
+    {% if not t.en_vivo %}<span class="etiqueta etiqueta-gris">Sin conectar</span>
+    {% elif t.sin_senal %}<span class="etiqueta etiqueta-gris">Sin señal</span>
+    {% else %}<span class="etiqueta etiqueta-{{ t.en_vivo.estado }}">{{ t.en_vivo.get_estado_display }}</span>{% endif %}
+  </div>
+  {% if not t.en_vivo %}
+    <p class="tarjeta-que">Es la impresora n.º {{ t.impresora.pk }}. Usa ese número al configurar el puente del taller.</p>
+  {% elif t.sin_senal %}
+    <p class="tarjeta-que">Último dato hace {{ t.en_vivo.reportado_en|timesince }}. Revisa que el puente del taller esté encendido.</p>
+  {% else %}{% with v=t.en_vivo %}
+    {% if v.trabajo and v.estado != "libre" %}<p class="tarjeta-que">{{ v.trabajo }}</p>{% endif %}
+    {% if t.activa %}
+      <progress class="progreso" max="100" value="{{ v.avance }}" aria-label="Avance de la impresión">{{ v.avance }}%</progress>
+      <div class="impresora-avance"><b>{{ v.avance }}%</b>
+        {% if v.minutos_restantes is not None %}<span>Faltan {{ v.minutos_restantes|duracion }} · termina {{ t.termina_a|date:"D g:i a" }}</span>{% endif %}</div>
+    {% endif %}
+    {% if v.codigo_error %}<p class="impresora-error"><i class="bi bi-exclamation-octagon"></i> Código de error {{ v.codigo_error }}</p>{% endif %}
+    <div class="tarjeta-datos">
+      {% if t.activa and v.capas %}<span><i class="bi bi-layers"></i> Capa {{ v.capa|default_if_none:0 }} de {{ v.capas }}</span>{% endif %}
+      {% if v.temp_boquilla is not None %}<span><i class="bi bi-thermometer-half"></i> Boquilla {{ v.temp_boquilla }}°</span>{% endif %}
+      {% if v.temp_cama is not None %}<span>Cama {{ v.temp_cama }}°</span>{% endif %}
+    </div>
+    {% if v.filamentos %}<ul class="ranuras" aria-label="Filamento cargado">
+      {% for f in v.filamentos %}<li{% if f.en_uso %} class="en-uso"{% endif %}><span class="muestra" style="background:{{ f.color }}"></span>{{ f.tipo|default:"Vacía" }}{% if f.restante is not None %} {{ f.restante }}%{% endif %}</li>{% endfor %}
+    </ul>{% endif %}
+  {% endwith %}{% endif %}
+</article>
+{% empty %}
+<p class="vacio">No tienes impresoras de filamento activas. Agrégalas en Más → Impresoras.</p>
+{% endfor %}

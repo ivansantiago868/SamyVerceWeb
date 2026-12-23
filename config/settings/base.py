@@ -114,6 +114,9 @@ REST_FRAMEWORK = {
 PIEZA_LOCAL_API_KEY = env("PIEZA_LOCAL_API_KEY", default="")
 PIEZA_LOCAL_USUARIO = env("PIEZA_LOCAL_USUARIO", default="maker")
 
+# Llave del puente que reporta el estado de las impresoras del taller. Vacía = apagado.
+PUENTE_IMPRESORAS_KEY = env("PUENTE_IMPRESORAS_KEY", default="")
+
 SPECTACULAR_SETTINGS = {
     "TITLE": "SamyVerce API",
     "DESCRIPTION": (

@@ -38,3 +38,22 @@ document.addEventListener("click", (e) => {
   const boton = e.target.closest("[data-confirmar]");
   if (boton && !window.confirm(boton.dataset.confirmar)) e.preventDefault();
 });
+
+// Impresoras en vivo: vuelve a pedir las tarjetas mientras la página esté a la vista.
+(function () {
+  "use strict";
+  const CADA_MS = 20000;
+  const zona = document.querySelector("[data-refrescar]");
+  if (!zona) return;
+
+  async function refrescar() {
+    if (document.hidden) return;
+    try {
+      const r = await fetch(zona.dataset.refrescar, { credentials: "same-origin" });
+      if (r.redirected) { window.location.reload(); return; } // la sesión venció
+      if (r.ok) zona.innerHTML = await r.text();
+    } catch (e) { /* sin internet un momento: se intenta en la próxima vuelta */ }
+  }
+  setInterval(refrescar, CADA_MS);
+  document.addEventListener("visibilitychange", refrescar);
+})();
