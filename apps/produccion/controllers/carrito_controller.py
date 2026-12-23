@@ -1,13 +1,15 @@
 """
 controllers/carrito_controller.py
 Checkout público del catálogo (sin pago): crea el Cliente, un Pedido por
-cada producto del carrito (lo que ya dispara la creación automática de
-Tareas vía signals.crear_tarea_desde_pedido) y la Venta que los agrupa.
+cada producto del carrito, en estado «Por confirmar», y la Venta que los
+agrupa. Las Tareas se crean cuando el taller confirma (services/estado_pedido).
 """
 from django.db import transaction
 from django.utils import timezone
+from django.utils.crypto import get_random_string
 
 from apps.produccion.models import Cliente, Figura, FiguraColor, FiguraTipo, Pedido, Venta
+from apps.produccion.services.whatsapp import enlace_whatsapp
 
 
 class CarritoError(Exception):
@@ -19,11 +21,13 @@ class CarritoController:
 
     @staticmethod
     def _generar_numero_pedido():
-        return f"WEB-{timezone.now():%Y%m%d%H%M%S}"
+        sufijo = get_random_string(3, "ABCDEFGHJKMNPQRSTUVWXYZ23456789")
+        return f"WEB-{timezone.now():%Y%m%d%H%M%S}-{sufijo}"
 
     @staticmethod
     @transaction.atomic
-    def confirmar_pedido(nombre_recibe: str, direccion: str, items: list, cliente_id: int = None) -> dict:
+    def confirmar_pedido(nombre_recibe: str, telefono: str, direccion: str, items: list,
+                         notas: str = "", cliente_id: int = None) -> dict:
         figura_ids = [it["figura_id"] for it in items]
         figuras_por_id = {f.id: f for f in Figura.objects.filter(pk__in=figura_ids).select_related("empresa")}
 
@@ -46,10 +50,14 @@ class CarritoController:
             cliente = Cliente.objects.create(
                 empresa=empresa,
                 nombre=nombre_recibe,
+                telefono=telefono,
                 direccion=direccion,
             )
 
         numero_pedido = CarritoController._generar_numero_pedido()
+        descripcion = "Pedido realizado desde el catálogo web."
+        if notas.strip():
+            descripcion = f"{descripcion} Nota: {notas.strip()}"
         pedidos = []
         for it in items:
             figura = figuras_por_id[it["figura_id"]]
@@ -74,7 +82,9 @@ class CarritoController:
                 color=color,
                 tipo=tipo,
                 cantidad=it["cantidad"],
-                descripcion="Pedido realizado desde el catálogo web.",
+                estado=Pedido.Estado.POR_CONFIRMAR,
+                descripcion=descripcion,
+                telefono_contacto=telefono,
                 nombre_recibe=nombre_recibe,
                 direccion_entrega=direccion,
             )
@@ -87,4 +97,8 @@ class CarritoController:
             "numero_pedido": numero_pedido,
             "venta_id": venta.id,
             "total": sum(p.precio_total for p in pedidos),
+            "whatsapp": enlace_whatsapp(
+                empresa.telefono if empresa else "",
+                f"Hola, soy {nombre_recibe}. Acabo de hacer el pedido {numero_pedido} en el catálogo.",
+            ),
         }

@@ -18,13 +18,24 @@
 
 <nav class="filtros" aria-label="Filtrar pedidos">
   <a class="filtro {% if not ver %}activo{% endif %}" href="?{% if q %}q={{ q|urlencode }}{% endif %}">Todos <b>{{ total_abiertos }}</b></a>
+  {% if total_solicitudes or ver == 'por_confirmar' %}<a class="filtro {% if ver == 'por_confirmar' %}activo{% endif %}" href="?ver=por_confirmar{% if q %}&q={{ q|urlencode }}{% endif %}"><i class="punto punto-naranja"></i>Por confirmar <b>{{ total_solicitudes }}</b></a>{% endif %}
   <a class="filtro {% if ver == 'por_hacer' %}activo{% endif %}" href="?ver=por_hacer{% if q %}&q={{ q|urlencode }}{% endif %}"><i class="punto punto-gris"></i>Por hacer <b>{{ conteos.por_hacer }}</b></a>
   <a class="filtro {% if ver == 'en_proceso' %}activo{% endif %}" href="?ver=en_proceso{% if q %}&q={{ q|urlencode }}{% endif %}"><i class="punto punto-azul"></i>En proceso <b>{{ conteos.en_proceso }}</b></a>
   <a class="filtro {% if ver == 'listos' %}activo{% endif %}" href="?ver=listos{% if q %}&q={{ q|urlencode }}{% endif %}"><i class="punto punto-verde"></i>Listos <b>{{ conteos.listos }}</b></a>
   <a class="filtro {% if ver == 'entregados' %}activo{% endif %}" href="?ver=entregados{% if q %}&q={{ q|urlencode }}{% endif %}">Entregados <b>{{ total_entregados }}</b></a>
 </nav>
 
-{% if ver == "entregados" %}
+{% if solicitudes or ver == "por_confirmar" %}
+<section class="solicitudes" aria-label="Por confirmar">
+  <h2>Por confirmar <span class="contador">{{ solicitudes|length }}</span></h2>
+  <div class="solicitudes-lista">
+  {% for s in solicitudes %}{% include "taller/_solicitud.html" %}{% empty %}<p class="vacio">{% if q %}Nada con «{{ q }}».{% else %}No hay solicitudes del catálogo por responder.{% endif %}</p>{% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if ver == "por_confirmar" %}
+{% elif ver == "entregados" %}
   <section class="columna columna-sola">
     {% for t in entregados %}{% include "taller/_tarjeta.html" %}{% empty %}<p class="vacio">No hay pedidos entregados{% if q %} con «{{ q }}»{% endif %}.</p>{% endfor %}
   </section>

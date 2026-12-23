@@ -222,7 +222,7 @@
     .checkout-field input:focus, .checkout-field textarea:focus { outline: none; border-color: var(--brand); }
     .checkout-error { color: #ff6b6b; font-size: .78rem; margin-top: .5rem; }
     .checkout-confirmacion { text-align: center; padding: 2rem 0; }
-    .checkout-confirmacion i { font-size: 3rem; color: #2ecc71; display: block; margin-bottom: 1rem; }
+    .checkout-confirmacion > i { font-size: 3rem; color: #2ecc71; display: block; margin-bottom: 1rem; }
 
     /* ── Portal del cliente ── */
     .btn-cuenta {
@@ -764,22 +764,30 @@
       </button>`;
   }
 
-  // ── Checkout (sin pago: solo nombre + dirección de quien recibe) ──
+  // ── Checkout (sin pago: queda por confirmar en el taller) ──
   function mostrarCheckout() {
     const cont = document.getElementById('carrito-content');
     cont.innerHTML = `
-      <p style="color:var(--text-2);font-size:.82rem">Sin pago en línea: coordinamos el pago al confirmar tu pedido.</p>
+      <p style="color:var(--text-2);font-size:.82rem">Sin pago en línea: te escribimos por WhatsApp para confirmar tu pedido y coordinar el pago.</p>
       <div class="checkout-field">
         <label for="chk-nombre">Nombre de quien recibe</label>
-        <input type="text" id="chk-nombre" placeholder="Nombre completo">
+        <input type="text" id="chk-nombre" placeholder="Nombre completo" autocomplete="name" maxlength="255">
+      </div>
+      <div class="checkout-field">
+        <label for="chk-telefono">Tu WhatsApp</label>
+        <input type="tel" id="chk-telefono" placeholder="300 123 4567" autocomplete="tel" maxlength="20">
       </div>
       <div class="checkout-field">
         <label for="chk-direccion">Dirección de entrega</label>
-        <textarea id="chk-direccion" rows="3" placeholder="Calle, número, ciudad"></textarea>
+        <textarea id="chk-direccion" rows="3" placeholder="Calle, número, ciudad" autocomplete="street-address" maxlength="500"></textarea>
+      </div>
+      <div class="checkout-field">
+        <label for="chk-notas">Nota (opcional)</label>
+        <textarea id="chk-notas" rows="2" placeholder="Color, fecha en que lo necesitas…" maxlength="500"></textarea>
       </div>
       <div id="chk-error" class="checkout-error" style="display:none"></div>
       <button class="btn-brand" style="width:100%;justify-content:center;margin-top:1.25rem" id="chk-btn" onclick="confirmarPedido()">
-        <i class="bi bi-check2-circle"></i> Confirmar pedido
+        <i class="bi bi-check2-circle"></i> Enviar pedido
       </button>
       <button class="btn-outline" style="width:100%;justify-content:center;margin-top:.6rem" onclick="renderCarrito()">
         Volver al carrito
@@ -788,12 +796,20 @@
 
   async function confirmarPedido() {
     const nombre    = document.getElementById('chk-nombre').value.trim();
+    const telefono  = document.getElementById('chk-telefono').value.trim();
     const direccion = document.getElementById('chk-direccion').value.trim();
+    const notas     = document.getElementById('chk-notas').value.trim();
     const errorEl   = document.getElementById('chk-error');
     const btn       = document.getElementById('chk-btn');
 
     if (nombre.length < 2 || direccion.length < 5) {
       errorEl.textContent = 'Ingresa tu nombre y una dirección válida.';
+      errorEl.style.display = 'block';
+      return;
+    }
+    const digitos = telefono.replace(/\D/g, '').length;
+    if (digitos < 7 || digitos > 15) {
+      errorEl.textContent = 'Escribe un número de WhatsApp válido para poder confirmarte.';
       errorEl.style.display = 'block';
       return;
     }
@@ -812,10 +828,11 @@
       const r = await fetch(`${BASE}/api/v1/carrito/checkout/`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nombre_recibe: nombre, direccion, items }),
+        body: JSON.stringify({ nombre_recibe: nombre, telefono, direccion, notas, items }),
       });
       const data = await r.json();
-      if (!r.ok) throw new Error(data.detail || 'No se pudo completar el pedido.');
+      if (r.status === 429) throw new Error('Recibimos varios pedidos seguidos desde tu conexión. Intenta más tarde.');
+      if (!r.ok) throw new Error(data.detail || 'No se pudo completar el pedido. Revisa tus datos.');
 
       guardarCarrito([]);
       document.getElementById('carrito-content').innerHTML = `
@@ -824,14 +841,15 @@
           <h3 style="font-size:1.1rem;font-weight:800;margin-bottom:.5rem">¡Pedido recibido!</h3>
           <p style="color:var(--text-2);font-size:.85rem">Número de pedido</p>
           <p style="font-weight:800;font-size:1.1rem;margin-bottom:1rem">${data.numero_pedido}</p>
-          <p style="color:var(--text-2);font-size:.82rem">Nos pondremos en contacto para coordinar la entrega y el pago.</p>
-          <button class="btn-brand" style="width:100%;justify-content:center;margin-top:1.25rem" onclick="cerrarCarrito()">Cerrar</button>
+          <p style="color:var(--text-2);font-size:.82rem">Está por confirmar: te escribimos por WhatsApp para coordinar la entrega y el pago.</p>
+          ${data.whatsapp ? `<a class="btn-brand" style="width:100%;justify-content:center;margin-top:1.25rem" href="${data.whatsapp}" target="_blank" rel="noopener noreferrer"><i class="bi bi-whatsapp"></i> Avisar por WhatsApp</a>` : ''}
+          <button class="btn-outline" style="width:100%;justify-content:center;margin-top:.6rem" onclick="cerrarCarrito()">Cerrar</button>
         </div>`;
     } catch (err) {
       errorEl.textContent = err.message || 'No se pudo completar el pedido. Intenta de nuevo.';
       errorEl.style.display = 'block';
       btn.disabled = false;
-      btn.innerHTML = `<i class="bi bi-check2-circle"></i> Confirmar pedido`;
+      btn.innerHTML = `<i class="bi bi-check2-circle"></i> Enviar pedido`;
     }
   }
 

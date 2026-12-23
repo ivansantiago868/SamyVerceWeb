@@ -1,0 +1,28 @@
+{% load taller_extras %}
+{% with p=s.principal %}
+<article class="tarjeta" id="pedido-{{ p.pk }}">
+  <div class="tarjeta-cabeza">
+    <strong>{{ p.nombre_recibe|default:p.cliente.nombre|default:"Sin nombre" }}</strong>
+    <span class="precio">{{ s.total|pesos }}</span>
+  </div>
+  <ul class="solicitud-productos">
+    {% for x in s.pedidos %}<li>{{ x.cantidad }} × {{ x.figura.nombre|default:x.descripcion }}{% if x.color %} · {{ x.color.nombre }}{% endif %}{% if x.tipo %} · {{ x.tipo.nombre }}{% endif %}</li>{% endfor %}
+  </ul>
+  <div class="solicitud-datos">
+    <span><i class="bi bi-clock"></i> {{ p.creado_en|date:"D j M, g:i a" }}</span>
+    {% if s.telefono %}<span><i class="bi bi-telephone"></i> {{ s.telefono }}</span>{% endif %}
+    {% if p.direccion_entrega %}<span><i class="bi bi-geo-alt"></i> {{ p.direccion_entrega }}</span>{% endif %}
+    {% if p.descripcion %}<span><i class="bi bi-chat-left-text"></i> {{ p.descripcion }}</span>{% endif %}
+  </div>
+  {% if s.whatsapp %}<a class="boton boton-ancho" href="{{ s.whatsapp }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-whatsapp"></i> Escribirle por WhatsApp</a>{% endif %}
+  {% if puede_cambiar %}
+  <form method="post" action="{% url 'taller:confirmar' p.pk %}" class="solicitud-form">{% csrf_token %}
+    <input type="hidden" name="volver" value="{{ request.get_full_path }}">
+    <label for="entrega-{{ p.pk }}">Entrega (opcional)</label>
+    <input id="entrega-{{ p.pk }}" type="date" name="fecha_entrega">
+    <button class="boton boton-principal boton-ancho" type="submit">Confirmar pedido</button>
+    <button class="boton boton-ancho" type="submit" formaction="{% url 'taller:rechazar' p.pk %}" data-confirmar="¿Rechazar esta solicitud?">Rechazar</button>
+  </form>
+  {% endif %}
+</article>
+{% endwith %}

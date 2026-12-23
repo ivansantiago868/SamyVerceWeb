@@ -16,6 +16,7 @@ class Pedido(models.Model):
         BAJO  = "Bajo",  "Bajo"
 
     class Estado(models.TextChoices):
+        POR_CONFIRMAR = "Por confirmar", "Por confirmar"
         PENDIENTE   = "Pendiente",      "Pendiente"
         EN_COLA     = "En cola",        "En cola"
         IMPRIMIENDO = "Imprimiendo",    "Imprimiendo"
@@ -42,6 +43,8 @@ class Pedido(models.Model):
     descripcion   = models.TextField(blank=True)
     nombre_recibe = models.CharField(max_length=255, blank=True, verbose_name="Nombre de quien recibe",
                                      help_text="Se completa solo cuando el pedido viene del checkout del catálogo público.")
+    telefono_contacto = models.CharField(max_length=20, blank=True, verbose_name="Teléfono de contacto",
+                                         help_text="WhatsApp que dejó el cliente en el catálogo público.")
     direccion_entrega = models.TextField(blank=True, verbose_name="Dirección de entrega",
                                          help_text="Se completa solo cuando el pedido viene del checkout del catálogo público.")
     creado_en     = models.DateTimeField(auto_now_add=True)

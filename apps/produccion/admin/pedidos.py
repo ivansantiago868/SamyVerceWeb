@@ -14,6 +14,7 @@ from django.utils.html import format_html, format_html_join
 from apps.produccion.models import Pedido, PedidoMaterial, Tarea, FiguraPieza, FiguraPiezaMaterial, Insumo
 from apps.produccion.admin.figura import FiguraAutocompleteJsonView
 from apps.produccion.admin.mixins import EmpresaMixin
+from apps.produccion.services.estado_pedido import actualizar_tareas
 
 
 class FiguraAutocompleteSelect(AutocompleteSelect):
@@ -160,7 +161,7 @@ class PedidoAdmin(EmpresaMixin, admin.ModelAdmin):
             super().save_model(request, obj, form, change)
             obj.refresh_from_db(fields=["estado", "cantidad"])
             if obj.estado != anterior["estado"]:
-                Tarea.objects.filter(pedido=obj).update(estado=obj.estado)
+                actualizar_tareas(obj, anterior["estado"])
             if obj.cantidad != anterior["cantidad"]:
                 self._sincronizar_tareas_cantidad(obj)
         else:

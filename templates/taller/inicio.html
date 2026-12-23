@@ -16,8 +16,9 @@
   <a class="dato dato-cobro" href="{% url 'taller:pedidos' %}"><span class="dato-num">{{ te_deben|pesos }}</span><span class="dato-txt">Te deben{% if pedidos_con_saldo %} en {{ pedidos_con_saldo }} pedido{{ pedidos_con_saldo|pluralize }}{% endif %}</span></a>
 </section>
 
-{% if vencidos or pronto %}
+{% if vencidos or pronto or total_solicitudes %}
 <section class="alertas">
+  {% if total_solicitudes %}<a class="alerta alerta-azul" href="{% url 'taller:pedidos' %}?ver=por_confirmar"><i class="bi bi-bag-check"></i> {{ total_solicitudes }} solicitud{{ total_solicitudes|pluralize:"es" }} por confirmar</a>{% endif %}
   {% if vencidos %}<a class="alerta alerta-roja" href="{% url 'taller:pedidos' %}"><i class="bi bi-exclamation-octagon"></i> {{ vencidos }} entrega{{ vencidos|pluralize }} vencida{{ vencidos|pluralize }}</a>{% endif %}
   {% if pronto %}<a class="alerta alerta-ambar" href="{% url 'taller:pedidos' %}"><i class="bi bi-clock"></i> {{ pronto }} entrega{{ pronto|pluralize }} para hoy o mañana</a>{% endif %}
 </section>

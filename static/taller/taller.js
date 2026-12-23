@@ -32,3 +32,9 @@
   const conError = document.querySelector(".panel.abierto .con-error input, .panel.abierto .con-error textarea");
   if (conError) conError.focus();
 })();
+
+// Botones que no se deshacen fácil: preguntan antes de enviar.
+document.addEventListener("click", (e) => {
+  const boton = e.target.closest("[data-confirmar]");
+  if (boton && !window.confirm(boton.dataset.confirmar)) e.preventDefault();
+});

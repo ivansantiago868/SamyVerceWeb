@@ -3,6 +3,7 @@ views/taller.py
 Panel del taller (/taller/): vista diaria pensada para el celular, aparte del
 admin. Pedidos en tablero, abonos, nuevo pedido y filamento.
 """
+import datetime
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from functools import wraps
@@ -21,6 +22,7 @@ from django.views.decorators.http import require_POST
 
 from apps.produccion.models import Cliente, Figura, Pedido
 from apps.produccion.services import taller as reglas
+from apps.produccion.services.estado_pedido import cambiar_estado as cambiar_estado_pedido
 from apps.produccion.templatetags.taller_extras import pesos
 
 Estado = Pedido.Estado
@@ -76,7 +78,7 @@ def _buscar(pedidos, termino: str):
 
 
 def _cobros(pedidos) -> tuple[float, int]:
-    saldos = [p.saldo for p in pedidos.exclude(estado=Estado.CANCELADO) if p.saldo > 0]
+    saldos = [p.saldo for p in pedidos.exclude(estado__in=reglas.ESTADOS_SIN_COBRO) if p.saldo > 0]
     return sum(saldos), len(saldos)
 
 
@@ -138,6 +140,10 @@ def _form_desde_calculadora(request) -> NuevoPedidoForm | None:
     })
 
 
+def _solicitudes(pedidos) -> list[reglas.Solicitud]:
+    return reglas.agrupar_solicitudes(pedidos.filter(estado=Estado.POR_CONFIRMAR).order_by("creado_en", "pk"))
+
+
 def _contexto_pedidos(request, form=None) -> dict:
     hoy = timezone.localdate()
     todos = reglas.pedidos_del_usuario(request.user)
@@ -156,11 +162,13 @@ def _contexto_pedidos(request, form=None) -> dict:
     conteos = _conteos(todos)
     return {
         "pestana": "pedidos", "columnas": columnas, "entregados": entregados,
+        "solicitudes": _solicitudes(encontrados) if ver in ("", "por_confirmar") else [],
+        "total_solicitudes": len(_solicitudes(todos)),
         "conteos": conteos, "total_abiertos": sum(conteos.values()),
         "total_entregados": todos.filter(estado=Estado.ENTREGADO).count(),
         "te_deben": te_deben, "pedidos_con_saldo": con_saldo,
         "q": termino, "ver": ver, "etapas": reglas.ETAPAS,
-        "estados": Estado.choices, "form": form or NuevoPedidoForm(usuario=request.user),
+        "estados": [e for e in Estado.choices if e[0] != Estado.POR_CONFIRMAR], "form": form or NuevoPedidoForm(usuario=request.user),
         "abrir_panel": form is not None,
         "clientes": _nombres_de_clientes(request.user),
         "puede_cambiar": request.user.has_perm("produccion.change_pedido"),
@@ -172,13 +180,14 @@ def _contexto_pedidos(request, form=None) -> dict:
 def inicio(request):
     hoy = timezone.localdate()
     todos = reglas.pedidos_del_usuario(request.user)
-    abiertos = todos.exclude(estado__in=reglas.ESTADOS_CERRADOS)
+    abiertos = todos.exclude(estado__in=(*reglas.ESTADOS_CERRADOS, Estado.POR_CONFIRMAR))
     tarjetas = [_tarjeta(p, hoy) for p in _por_fecha_de_entrega(abiertos.exclude(estado=Estado.LISTO))]
     te_deben, con_saldo = _cobros(todos)
     puede_ver_filamento = request.user.has_perm("produccion.view_insumo")
     rollos = reglas.insumos_del_usuario(request.user).filter(cantidad_final__gt=0) if puede_ver_filamento else []
     return render(request, "taller/inicio.html", {
-        "pestana": "inicio", "conteos": _conteos(abiertos),
+        "pestana": "inicio", "total_solicitudes": len(_solicitudes(todos)),
+        "conteos": _conteos(abiertos),
         "vencidos": sum(1 for t in tarjetas if t.alerta == reglas.Alerta.VENCIDA),
         "pronto": sum(1 for t in tarjetas if t.alerta == reglas.Alerta.PRONTO),
         "proximas": [t for t in tarjetas if t.pedido.fecha_entrega][:PROXIMAS_ENTREGAS],
@@ -228,8 +237,44 @@ def _pedido_del_usuario(request, pk: int) -> Pedido:
 
 
 def _guardar_estado(request, pedido: Pedido, estado: str) -> None:
-    Pedido.objects.filter(pk=pedido.pk).update(estado=estado)
-    messages.success(request, f"Pedido #{pedido.pk}: {estado}.")
+    if cambiar_estado_pedido(pedido, estado):
+        messages.success(request, f"Pedido #{pedido.pk}: {estado}.")
+    else:
+        messages.error(request, f"El pedido #{pedido.pk} cambió mientras tanto. Revísalo de nuevo.")
+
+
+def _responder_solicitud(request, pk: int, estado: str, **cambios) -> int:
+    """Aplica el estado a todo el carrito; devuelve cuántos pedidos cambió."""
+    pedido = _pedido_del_usuario(request, pk)
+    grupos = _solicitudes(reglas.pedidos_del_usuario(request.user).filter(cliente_id=pedido.cliente_id))
+    solicitud = next((s for s in grupos if pedido in s.pedidos), None)
+    if solicitud is None:
+        messages.error(request, "Esa solicitud ya fue respondida.")
+        return 0
+    with transaction.atomic():
+        return sum(cambiar_estado_pedido(p, estado, **cambios) for p in solicitud.pedidos)
+
+
+@require_POST
+@requiere_permiso("change_pedido")
+def confirmar(request, pk: int):
+    texto = request.POST.get("fecha_entrega", "").strip()
+    try:
+        fecha = datetime.date.fromisoformat(texto) if texto else None
+    except ValueError:
+        messages.error(request, "Esa fecha de entrega no es válida.")
+        return _volver(request)
+    if _responder_solicitud(request, pk, Estado.PENDIENTE, fecha_entrega=fecha):
+        messages.success(request, "Pedido confirmado. Ya está en «Por hacer».")
+    return _volver(request)
+
+
+@require_POST
+@requiere_permiso("change_pedido")
+def rechazar(request, pk: int):
+    if _responder_solicitud(request, pk, Estado.CANCELADO):
+        messages.success(request, "Solicitud rechazada.")
+    return _volver(request)
 
 
 @require_POST
@@ -247,7 +292,7 @@ def avanzar(request, pk: int):
 def cambiar_estado(request, pk: int):
     pedido = _pedido_del_usuario(request, pk)
     estado = request.POST.get("estado", "")
-    if estado in Estado.values:
+    if estado in Estado.values and estado != Estado.POR_CONFIRMAR:
         _guardar_estado(request, pedido, estado)
     else:
         messages.error(request, "Ese estado no existe.")

@@ -5,10 +5,12 @@ estados, alertas de entrega y de filamento, y las consultas limitadas a la
 empresa del usuario.
 """
 import datetime
+from dataclasses import dataclass
 from decimal import Decimal
 from enum import Enum
 
 from apps.produccion.models import Insumo, Pedido
+from apps.produccion.services.whatsapp import enlace_whatsapp
 
 Estado = Pedido.Estado
 
@@ -31,6 +33,8 @@ ORDEN_ESTADOS = (
 # Etapas de la barra de avance de cada tarjeta.
 ETAPAS = ("Por hacer", "En proceso", "Listo", "Entregado")
 ESTADOS_CERRADOS = (Estado.ENTREGADO, Estado.CANCELADO)
+# Todavía no se cobran: rechazados o esperando la confirmación del taller.
+ESTADOS_SIN_COBRO = (Estado.CANCELADO, Estado.POR_CONFIRMAR)
 
 
 class Alerta(str, Enum):
@@ -91,6 +95,43 @@ def _de_la_empresa(queryset, usuario):
 def pedidos_del_usuario(usuario):
     consulta = Pedido.objects.select_related("cliente", "figura", "color", "tipo")
     return _de_la_empresa(consulta, usuario)
+
+
+@dataclass(frozen=True)
+class Solicitud:
+    """Un carrito del catálogo web: uno o varios pedidos que se confirman juntos."""
+    pedidos: tuple[Pedido, ...]
+
+    @property
+    def principal(self) -> Pedido:
+        return self.pedidos[0]
+
+    @property
+    def total(self) -> float:
+        return sum(p.precio_total for p in self.pedidos)
+
+    @property
+    def telefono(self) -> str:
+        cliente = self.principal.cliente
+        return self.principal.telefono_contacto or (cliente.telefono if cliente else "")
+
+    @property
+    def whatsapp(self) -> str:
+        pedido = self.principal
+        nombre = pedido.nombre_recibe or (pedido.cliente.nombre if pedido.cliente else "")
+        productos = ", ".join(f"{p.cantidad} × {p.figura.nombre if p.figura else p.descripcion}"
+                              for p in self.pedidos)
+        return enlace_whatsapp(self.telefono, f"Hola {nombre}, recibimos tu pedido {pedido.numero_pedido}: "
+                                              f"{productos}. ")
+
+
+def agrupar_solicitudes(pedidos) -> list[Solicitud]:
+    """Junta por número de pedido y cliente; sin número, cada pedido va solo."""
+    grupos: dict[tuple, list[Pedido]] = {}
+    for pedido in pedidos:
+        clave = (pedido.numero_pedido, pedido.cliente_id) if pedido.numero_pedido else (pedido.pk,)
+        grupos.setdefault(clave, []).append(pedido)
+    return [Solicitud(tuple(grupo)) for grupo in grupos.values()]
 
 
 def insumos_del_usuario(usuario):

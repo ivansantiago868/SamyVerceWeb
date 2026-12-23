@@ -4,6 +4,7 @@ Lógica de negocio para Pedidos (el serializer vive en serializers/pedido.py).
 """
 from django.db.models import Count, Sum
 from apps.produccion.models import Pedido
+from apps.produccion.services.estado_pedido import cambiar_estado
 
 
 class PedidoController:
@@ -28,6 +29,5 @@ class PedidoController:
     @staticmethod
     def cambiar_estado(pedido_id: int, nuevo_estado: str) -> Pedido:
         pedido = Pedido.objects.get(pk=pedido_id)
-        pedido.estado = nuevo_estado
-        pedido.save(update_fields=["estado"])
+        cambiar_estado(pedido, nuevo_estado)
         return pedido
