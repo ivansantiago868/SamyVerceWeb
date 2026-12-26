@@ -19,6 +19,11 @@
     {% for etapa in etapas %}<li class="{% if forloop.counter0 <= t.etapa %}hecha{% endif %}">{{ etapa }}</li>{% endfor %}
   </ol>
   <p class="estado-actual">{{ p.estado }}</p>
+  {% with archivos=t.archivos %}{% if archivos %}
+  <div class="tarjeta-acciones solo-computador">
+    {% for a in archivos %}<a class="boton" href="{{ a.enlace }}" title="{{ a.nombre }}"><i class="bi bi-printer"></i> Abrir en Bambu Studio{% if archivos|length > 1 %}: {{ a.nombre|truncatechars:28 }}{% endif %}</a>{% endfor %}
+  </div>
+  {% endif %}{% endwith %}
   {% if puede_cambiar %}
   <div class="tarjeta-acciones">
     {% if t.siguiente %}

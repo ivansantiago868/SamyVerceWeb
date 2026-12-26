@@ -122,6 +122,8 @@ h2 { font-size: 1rem; margin: 0 0 .75rem; }
 .estado-actual { margin: 0; font-size: .75rem; color: var(--texto-3); text-align: right; }
 .tarjeta-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
 .tarjeta-acciones form { margin: 0; }
+/* Bambu Studio solo existe en el computador: en pantallas táctiles el enlace no abriría nada. */
+@media (hover: none), (pointer: coarse) { .solo-computador { display: none; } }
 .mas-acciones summary { cursor: pointer; color: var(--texto-2); font-weight: 600; font-size: .88rem; padding: 8px 4px; }
 .mas-acciones[open] { flex-basis: 100%; }
 .en-linea { display: flex; gap: 6px; margin-top: 8px; }

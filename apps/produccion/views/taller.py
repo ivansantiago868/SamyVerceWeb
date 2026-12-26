@@ -22,6 +22,7 @@ from django.views.decorators.http import require_POST
 
 from apps.produccion.models import Cliente, Figura, Pedido
 from apps.produccion.services import taller as reglas
+from apps.produccion.services.bambu_studio import ArchivoParaImprimir, archivos_para_imprimir
 from apps.produccion.services.estado_pedido import cambiar_estado as cambiar_estado_pedido
 from apps.produccion.services.impresoras_en_vivo import tarjetas_de_impresoras
 from apps.produccion.templatetags.taller_extras import pesos
@@ -56,6 +57,10 @@ class Tarjeta:
     @property
     def descripcion(self) -> str:
         return self.pedido.descripcion
+
+    @property
+    def archivos(self) -> tuple[ArchivoParaImprimir, ...]:
+        return archivos_para_imprimir(self.pedido)
 
 
 def _tarjeta(pedido: Pedido, hoy) -> Tarjeta:
@@ -147,7 +152,7 @@ def _solicitudes(pedidos) -> list[reglas.Solicitud]:
 
 def _contexto_pedidos(request, form=None) -> dict:
     hoy = timezone.localdate()
-    todos = reglas.pedidos_del_usuario(request.user)
+    todos = reglas.pedidos_del_usuario(request.user).prefetch_related("figura__archivos_3mf")
     termino = request.GET.get("q", "").strip()
     ver = request.GET.get("ver", "")
     encontrados = _por_fecha_de_entrega(_buscar(todos, termino))
